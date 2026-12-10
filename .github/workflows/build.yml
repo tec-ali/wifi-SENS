@@ -32,7 +32,9 @@ jobs:
           sudo cp firmware/build/ruview_c6.bin out/ruview-c6-app.bin
           sudo cp firmware/build/bootloader/bootloader.bin out/
           sudo cp firmware/build/partition_table/partition-table.bin out/
+          sudo cp firmware/build/flash_args out/
           sudo chown -R $USER out
+          sed -i 's#bootloader/bootloader.bin#bootloader.bin#; s#partition_table/partition-table.bin#partition-table.bin#; s#ruview_c6.bin#ruview-c6-app.bin#' out/flash_args
       - uses: actions/upload-artifact@v4
         with:
           name: ruview-firmware-esp32c6
@@ -80,11 +82,20 @@ jobs:
     needs: [firmware, ios]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          cp dist/RuView-ipa/RuView.ipa release/
+          cp dist/ruview-firmware-esp32c6/* release/
+          cp tools/flash.sh tools/flash.bat release/
+          cp README.md release/Anleitung.md
+          ls -la release
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/RuView-ipa/RuView.ipa
-            dist/ruview-firmware-esp32c6/*.bin
+          name: RuView ${{ github.ref_name }}
+          body_path: docs/RELEASE_NOTES.md
+          files: release/*

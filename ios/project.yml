@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   RuView:
     type: application
@@ -44,6 +44,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIUserInterfaceStyle: Dark
+        NSBluetoothAlwaysUsageDescription: RuView nutzt Bluetooth, um neue Sensoren mit deinem WLAN zu koppeln.
         NSLocalNetworkUsageDescription: RuView verbindet sich mit deinem ESP32-C6-Sensor im lokalen WLAN.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
