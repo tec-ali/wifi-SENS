@@ -1,0 +1,11 @@
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+firmware/dependencies.lock
+ios/build/
+ios/RuView.xcodeproj/
+ios/RuView/Info.plist
+ios/Payload/
+ios/*.ipa
+.DS_Store
