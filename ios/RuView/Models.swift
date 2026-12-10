@@ -55,6 +55,7 @@ extension LiveData.Vitals {
         case "motion": return "Pausiert – Bewegung"
         case "absent": return "Keine Person erkannt"
         case "off": return "Deaktiviert"
+        case "remote": return "Fernzugriff – keine aktuellen Vitalwerte"
         default: return state
         }
     }
@@ -129,6 +130,8 @@ struct DeviceConfig: Codable, Equatable {
     var ina219Scl: Int
     var ina219ShuntOhm: Double
     var supplyVoltage: Double
+    var remoteEnabled: Bool?
+    var remoteIntervalS: Int?
     var thresholdIndex: Double?
 }
 
@@ -145,6 +148,66 @@ struct CommandResult: Decodable {
     var info: String
 }
 
+// MARK: - Sensoren
+
+struct SensorDevice: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var host: String
+    var hostname: String = ""
+    var ntfyServer: String = "https://ntfy.sh"
+    var ntfyTopic: String = ""
+    var icon: String = "sensor.fill"
+}
+
+/// Status, den der Sensor für den Fernzugriff an <topic>-status sendet
+struct RemoteStatus: Decodable {
+    var ev: String?
+    var h: String?
+    var n: String?
+    var m: Int?
+    var p: Int?
+    var l: Double?
+    var e: Int?
+    var br: Double?
+    var bc: Double?
+    var hr: Double?
+    var hc: Double?
+    var mw: Double?
+    var mwh: Double?
+    var rssi: Int?
+    var up: Int?
+    var ip: String?
+}
+
+struct NtfyMessage: Decodable {
+    var event: String
+    var time: Int
+    var message: String?
+}
+
+extension LiveData {
+    /// Live-Daten aus einem Fernzugriff-Status (ohne Rohsignal)
+    init(remote r: RemoteStatus, at date: Date) {
+        let age = Int(Date().timeIntervalSince(date))
+        let vitalsOK = (r.bc ?? 0) > 0 || (r.hc ?? 0) > 0
+        self.init(
+            up: (r.up ?? 0) + age,
+            motion: (r.m ?? 0) == 1,
+            presence: (r.p ?? 0) == 1,
+            level: r.l ?? 0,
+            index: 0,
+            events: r.e ?? 0,
+            lastMotionS: -1,
+            vitals: .init(state: vitalsOK ? "ok" : "remote", progress: 1,
+                          breathBpm: r.br ?? 0, breathConf: r.bc ?? 0,
+                          heartBpm: r.hr ?? 0, heartConf: r.hc ?? 0),
+            csi: .init(rate: 0, rssi: r.rssi ?? 0, packets: 0, running: true, amp: []),
+            power: .init(measured: false, v: 0, ma: 0, mw: r.mw ?? 0, mwh: r.mwh ?? 0),
+            calib: .init(active: false, progress: 0, calibrated: false))
+    }
+}
+
 // MARK: - Verlauf
 
 struct TimePoint: Identifiable {
@@ -157,6 +220,7 @@ struct MotionEvent: Identifiable, Codable {
     var id = UUID()
     let date: Date
     let level: Double
+    var remote: Bool? = nil
 }
 
 enum JSON {
@@ -179,4 +243,12 @@ func formatDuration(_ s: Int) -> String {
     if h > 0 { return "\(h) Std \(m) Min" }
     if m > 0 { return "\(m) Min \(sec) s" }
     return "\(sec) s"
+}
+
+func relativeText(_ date: Date) -> String {
+    let s = Int(Date().timeIntervalSince(date))
+    if s < 60 { return "gerade eben" }
+    if s < 3600 { return "vor \(s / 60) Min" }
+    if s < 86400 { return "vor \(s / 3600) Std" }
+    return "vor \(s / 86400) T"
 }

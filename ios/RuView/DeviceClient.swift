@@ -2,18 +2,24 @@ import Foundation
 import SwiftUI
 
 @MainActor
-final class DeviceClient: ObservableObject {
+final class DeviceClient: ObservableObject, Identifiable {
     enum ConnectionState: Equatable { case disconnected, connecting, connected }
+    enum Mode: Equatable { case local, remote, offline }
 
-    @Published var host: String {
-        didSet { UserDefaults.standard.set(host, forKey: "deviceHost") }
+    nonisolated let id: UUID
+    @Published var device: SensorDevice {
+        didSet { if device != oldValue { onDeviceChange?(device) } }
     }
+    var onDeviceChange: ((SensorDevice) -> Void)?
+
     @Published private(set) var state: ConnectionState = .disconnected
     @Published private(set) var live: LiveData?
     @Published private(set) var status: DeviceStatus?
     @Published var config: DeviceConfig?
     @Published private(set) var lastError: String?
     @Published var toast: String?
+    @Published private(set) var remoteUpdated: Date?
+    @Published private(set) var remoteError: String?
 
     @Published private(set) var motionHistory: [TimePoint] = []
     @Published private(set) var breathHistory: [TimePoint] = []
@@ -25,25 +31,47 @@ final class DeviceClient: ObservableObject {
     @Published private(set) var espLatencyMs: Double?
 
     private var socket: URLSessionWebSocketTask?
-    private var session = URLSession(configuration: .default)
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.timeoutIntervalForRequest = 8
+        return URLSession(configuration: c)
+    }()
     private var receiveTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
+    private var remoteTask: Task<Void, Never>?
     private var shouldRun = false
     private var lastMotion = false
+    private var lastRemoteEvent: Date?
+    private var localFailures = 0
 
     static let historySeconds: TimeInterval = 600
     static let maxFrames = 120
 
-    init() {
-        host = UserDefaults.standard.string(forKey: "deviceHost") ?? ""
-        if let data = UserDefaults.standard.data(forKey: "motionEvents"),
+    init(device: SensorDevice) {
+        self.id = device.id
+        self.device = device
+        if let data = UserDefaults.standard.data(forKey: eventsKey),
            let ev = try? JSONDecoder().decode([MotionEvent].self, from: data) {
             events = ev
         }
     }
 
+    private var eventsKey: String { "events.\(id.uuidString)" }
+
+    var host: String {
+        get { device.host }
+        set { device.host = newValue }
+    }
     var isConnected: Bool { state == .connected }
-    var deviceName: String { config?.deviceName ?? status?.device.name ?? "RuView" }
+    var deviceName: String { device.name }
+
+    var mode: Mode {
+        if state == .connected { return .local }
+        if let r = remoteUpdated, Date().timeIntervalSince(r) < 3600 { return .remote }
+        return .offline
+    }
+
+    var remoteConfigured: Bool { !device.ntfyTopic.isEmpty }
 
     // MARK: Verbindung
 
@@ -52,6 +80,7 @@ final class DeviceClient: ObservableObject {
         shouldRun = true
         openSocket()
         startPolling()
+        startRemoteLoop()
         Task { await refreshAll() }
     }
 
@@ -59,6 +88,7 @@ final class DeviceClient: ObservableObject {
         shouldRun = false
         receiveTask?.cancel()
         pollTask?.cancel()
+        remoteTask?.cancel()
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         state = .disconnected
@@ -72,7 +102,7 @@ final class DeviceClient: ObservableObject {
     private func openSocket() {
         guard shouldRun, let url = URL(string: "ws://\(host)/ws") else { return }
         socket?.cancel()
-        state = .connecting
+        if state != .connected { state = .connecting }
         let ws = session.webSocketTask(with: url)
         socket = ws
         ws.resume()
@@ -91,47 +121,61 @@ final class DeviceClient: ObservableObject {
                 @unknown default: data = nil
                 }
                 if let data, let l = try? JSON.decoder.decode(LiveData.self, from: data) {
-                    if state != .connected { state = .connected; lastError = nil }
+                    if state != .connected {
+                        withAnimation(.snappy) { state = .connected }
+                        lastError = nil
+                        localFailures = 0
+                    }
                     handleLive(l)
                 }
             } catch {
                 if Task.isCancelled { return }
-                state = .disconnected
-                lastError = "Verbindung verloren – neuer Versuch …"
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                withAnimation(.snappy) { state = .disconnected }
+                localFailures += 1
+                lastError = remoteConfigured ? nil : "Sensor nicht erreichbar – neuer Versuch …"
+                if localFailures >= 1 { Task { await self.fetchRemote() } }
+                // außer Haus seltener lokal probieren
+                let delay: UInt64 = localFailures > 3 ? 20_000_000_000 : 3_000_000_000
+                try? await Task.sleep(nanoseconds: delay)
                 if shouldRun { openSocket() }
                 return
             }
         }
     }
 
+    private func appendPoint(_ arr: inout [TimePoint], _ v: Double, _ now: Date) {
+        arr.append(TimePoint(date: now, value: v))
+        let cutoff = now.addingTimeInterval(-Self.historySeconds)
+        if let first = arr.first, first.date < cutoff { arr.removeAll { $0.date < cutoff } }
+    }
+
     private func handleLive(_ l: LiveData) {
         let now = Date()
         live = l
-        let cutoff = now.addingTimeInterval(-Self.historySeconds)
-        func append(_ arr: inout [TimePoint], _ v: Double) {
-            arr.append(TimePoint(date: now, value: v))
-            if let first = arr.first, first.date < cutoff { arr.removeAll { $0.date < cutoff } }
-        }
-        append(&motionHistory, l.level)
-        append(&powerHistory, l.power.mw)
-        append(&rssiHistory, Double(l.csi.rssi))
+        appendPoint(&motionHistory, l.level, now)
+        appendPoint(&powerHistory, l.power.mw, now)
+        appendPoint(&rssiHistory, Double(l.csi.rssi), now)
         if l.vitals.state == "ok" {
-            if l.vitals.breathBpm > 0 && l.vitals.breathConf > 0.1 { append(&breathHistory, l.vitals.breathBpm) }
-            if l.vitals.heartBpm > 0 && l.vitals.heartConf > 0.1 { append(&heartHistory, l.vitals.heartBpm) }
+            if l.vitals.breathBpm > 0 && l.vitals.breathConf > 0.1 { appendPoint(&breathHistory, l.vitals.breathBpm, now) }
+            if l.vitals.heartBpm > 0 && l.vitals.heartConf > 0.1 { appendPoint(&heartHistory, l.vitals.heartBpm, now) }
         }
         if !l.csi.amp.isEmpty {
             ampFrames.append(l.csi.amp)
             if ampFrames.count > Self.maxFrames { ampFrames.removeFirst(ampFrames.count - Self.maxFrames) }
         }
         if l.motion && !lastMotion {
-            let ev = MotionEvent(date: now, level: l.level)
-            events.insert(ev, at: 0)
-            if events.count > 200 { events.removeLast(events.count - 200) }
-            saveEvents()
+            addEvent(MotionEvent(date: now, level: l.level))
             NotificationManager.shared.notifyMotion(level: l.level, deviceName: deviceName)
         }
         lastMotion = l.motion
+    }
+
+    private func addEvent(_ ev: MotionEvent) {
+        if events.contains(where: { abs($0.date.timeIntervalSince(ev.date)) < 20 }) { return }
+        events.insert(ev, at: 0)
+        events.sort { $0.date > $1.date }
+        if events.count > 300 { events.removeLast(events.count - 300) }
+        saveEvents()
     }
 
     func clearEvents() {
@@ -141,7 +185,7 @@ final class DeviceClient: ObservableObject {
 
     private func saveEvents() {
         if let data = try? JSONEncoder().encode(events) {
-            UserDefaults.standard.set(data, forKey: "motionEvents")
+            UserDefaults.standard.set(data, forKey: eventsKey)
         }
     }
 
@@ -151,9 +195,62 @@ final class DeviceClient: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 guard let self, self.shouldRun else { return }
-                await self.refreshStatus()
+                if self.state == .connected { await self.refreshStatus() }
             }
         }
+    }
+
+    // MARK: Fernzugriff (ntfy)
+
+    private func startRemoteLoop() {
+        remoteTask?.cancel()
+        remoteTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.shouldRun else { return }
+                if self.state != .connected { await self.fetchRemote() }
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+            }
+        }
+    }
+
+    func fetchRemote() async {
+        guard remoteConfigured,
+              let url = URL(string: "\(device.ntfyServer)/\(device.ntfyTopic)-status/json?poll=1&since=12h") else { return }
+        guard let (data, resp) = try? await session.data(from: url),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let text = String(data: data, encoding: .utf8) else {
+            remoteError = "Fernzugriff nicht erreichbar"
+            return
+        }
+        remoteError = nil
+        var items: [(Date, RemoteStatus)] = []
+        for line in text.split(separator: "\n") {
+            guard let d = String(line).data(using: .utf8),
+                  let m = try? JSONDecoder().decode(NtfyMessage.self, from: d),
+                  m.event == "message",
+                  let body = m.message?.data(using: .utf8),
+                  let st = try? JSON.decoder.decode(RemoteStatus.self, from: body) else { continue }
+            if !device.hostname.isEmpty, let h = st.h, h != device.hostname { continue }
+            items.append((Date(timeIntervalSince1970: TimeInterval(m.time)), st))
+        }
+        guard let last = items.last else { return }
+
+        let firstFetch = lastRemoteEvent == nil
+        for (date, st) in items where st.ev == "motion" {
+            addEvent(MotionEvent(date: date, level: st.l ?? 0, remote: true))
+            if !firstFetch, let seen = lastRemoteEvent, date > seen {
+                NotificationManager.shared.notifyMotion(level: st.l ?? 0, deviceName: deviceName)
+            }
+        }
+        lastRemoteEvent = items.filter { $0.1.ev == "motion" }.last?.0 ?? lastRemoteEvent ?? Date.distantPast
+
+        guard state != .connected else { return }
+        let l = LiveData(remote: last.1, at: last.0)
+        withAnimation(.snappy) {
+            live = l
+            remoteUpdated = last.0
+        }
+        appendPoint(&motionHistory, l.level, Date())
     }
 
     // MARK: REST
@@ -186,33 +283,55 @@ final class DeviceClient: ObservableObject {
             let s: DeviceStatus = try await request("api/status", timeout: 4)
             status = s
             espLatencyMs = Date().timeIntervalSince(t0) * 1000
+            if !s.wifi.hostname.isEmpty && device.hostname != s.wifi.hostname { device.hostname = s.wifi.hostname }
         } catch {
-            if state != .connected { lastError = "Gerät nicht erreichbar (\(host))" }
+            if state != .connected && !remoteConfigured { lastError = "Sensor nicht erreichbar (\(host))" }
         }
     }
 
+    private func learn(from c: DeviceConfig) {
+        var d = device
+        if !c.deviceName.isEmpty { d.name = c.deviceName }
+        d.ntfyTopic = c.ntfyTopic
+        if !c.ntfyServer.isEmpty { d.ntfyServer = c.ntfyServer }
+        if d != device { device = d }
+    }
+
     func loadConfig() async {
-        do { config = try await request("api/config") } catch { }
+        do {
+            let c: DeviceConfig = try await request("api/config")
+            config = c
+            learn(from: c)
+        } catch { }
     }
 
     @discardableResult
     func saveConfig(_ c: DeviceConfig) async -> Bool {
         do {
             let body = try JSON.encoder.encode(c)
-            config = try await request("api/config", method: "POST", body: body)
+            let n: DeviceConfig = try await request("api/config", method: "POST", body: body)
+            config = n
+            learn(from: n)
             toast = "Einstellungen gespeichert"
             return true
         } catch {
-            toast = "Speichern fehlgeschlagen"
+            toast = "Speichern fehlgeschlagen – Sensor im WLAN?"
             return false
         }
     }
 
-    /// Einzelne Einstellung direkt ändern (z. B. LED-Schalter)
-    func patchConfig(_ fields: [String: Any]) async {
-        guard let body = try? JSONSerialization.data(withJSONObject: fields) else { return }
-        do { config = try await request("api/config", method: "POST", body: body) } catch {
-            toast = "Gerät nicht erreichbar"
+    /// Einzelne Einstellungen direkt ändern (z. B. LED-Schalter)
+    @discardableResult
+    func patchConfig(_ fields: [String: Any]) async -> Bool {
+        guard let body = try? JSONSerialization.data(withJSONObject: fields) else { return false }
+        do {
+            let n: DeviceConfig = try await request("api/config", method: "POST", body: body)
+            config = n
+            learn(from: n)
+            return true
+        } catch {
+            toast = "\(deviceName) nicht erreichbar"
+            return false
         }
     }
 
@@ -226,7 +345,7 @@ final class DeviceClient: ObservableObject {
             toast = r.info
             return r
         } catch {
-            toast = "Befehl fehlgeschlagen"
+            toast = "Befehl fehlgeschlagen – nur im Heimnetz möglich"
             return nil
         }
     }

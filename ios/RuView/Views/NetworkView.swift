@@ -67,7 +67,7 @@ struct NetworkView: View {
             }
         }
         .navigationTitle("Netzwerk")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ConnectionBadge() } }
+        .sensorToolbar()
         .refreshable {
             await client.refreshStatus()
             await phone.refresh()
