@@ -23,6 +23,9 @@ ios/        SwiftUI-App (XcodeGen-Projekt)
 | Netzwerk-Infos: SSID, Signal, Kanal, IP, Gateway, DNS, Ping, Paketverlust, Internet, öffentliche IP | ✅ | ✅ |
 | Stromverbrauch: Leistung, Strom, Spannung, Energie, Hochrechnung | ✅ | geschätzt oder per INA219 gemessen |
 | WLAN-Kopplung per Bluetooth (oder Setup-Hotspot) | ✅ | ✅ |
+| Mehrere Sensoren (z. B. „Oben“ und „Unten“) mit Haus-Übersicht | ✅ | |
+| Fernzugriff: Bewegung & Werte auch unterwegs sehen | ✅ | sendet Status über ntfy |
+| Animierte Übersicht, Menü, Karten verschieben/ausblenden | ✅ | |
 
 ## 1. Dateien holen
 
@@ -97,6 +100,17 @@ App → *Setup-Hotspot (192.168.4.1) einrichten* oder im Browser `http://192.168
 - **Reichweite** und **Empfindlichkeit** bestimmen die Auslöseschwelle. Bei vielen Fehlalarmen beide
   senken und neu kalibrieren.
 - Ventilatoren, Vorhänge im Luftzug oder Haustiere erzeugen ebenfalls Bewegung.
+
+## Mehrere Sensoren & Fernzugriff
+
+- Weitere Sensoren über **Menü (☰) → Sensoren & Fernzugriff → Sensor hinzufügen**. Den Namen
+  (z. B. „Oben“) stellst du dort ein. Oben in jedem Tab wechselst du zwischen den Sensoren,
+  die Karte **Zuhause** zeigt alle gleichzeitig.
+- **Fernzugriff einrichten** (einmal, im Heimnetz): Menü → *Sensoren & Fernzugriff* → *Fernzugriff einrichten*.
+  Die App erzeugt ein geheimes Thema und überträgt es auf alle Sensoren. Diese senden ihren
+  Status dann bei Bewegung und alle 10 Minuten an `ntfy.sh/<thema>-status`. Unterwegs liest die App
+  ihn von dort. Oben steht dann „Fernzugriff · Stand: vor X Min“.
+- Steuern (LED, Kalibrieren, Einstellungen) geht nur im Heimnetz.
 
 ## Benachrichtigungen bei geschlossener App
 
