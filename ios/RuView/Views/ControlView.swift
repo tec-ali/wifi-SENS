@@ -20,11 +20,12 @@ struct ControlView: View {
                     Slider(value: Binding(
                         get: { Double(client.config?.ledBrightness ?? 20) },
                         set: { v in client.config?.ledBrightness = Int(v) }),
-                           in: 1...100, step: 1) { editing in
+                           in: 1...100, step: 1,
+                           onEditingChanged: { editing in
                         if !editing, let b = client.config?.ledBrightness {
                             Task { await client.patchConfig(["led_brightness": b]) }
                         }
-                    }
+                    })
                 }
                 Button { Task { await client.command("identify", seconds: 5) } } label: {
                     Label("Sensor finden (LED blinkt)", systemImage: "light.beacon.max")
