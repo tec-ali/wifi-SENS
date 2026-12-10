@@ -57,7 +57,9 @@ jobs:
           xcodebuild -project RuView.xcodeproj -target RuView -configuration Release \
             -sdk iphoneos SYMROOT="$PWD/build" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tee xcodebuild.log | grep -E "error:|warning:|BUILD" || true
+            build > xcodebuild.log 2>&1 || true
+          grep -E "error:" xcodebuild.log | sort -u | head -30 | sed 's/^/::error::/' || true
+          grep -E "BUILD (SUCCEEDED|FAILED)" xcodebuild.log || true
           test -d build/Release-iphoneos/RuView.app
       - name: Package IPA
         working-directory: ios
