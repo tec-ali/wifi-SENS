@@ -11,8 +11,11 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Sensor") {
-                NavigationLink { SetupView(firstRun: false) } label: {
-                    KeyValueRow(key: "Verbindung", value: client.host, systemImage: "link")
+                NavigationLink { SensorEditView(client: client) } label: {
+                    KeyValueRow(key: client.deviceName, value: client.host, systemImage: "sensor.fill")
+                }
+                NavigationLink { SensorsView() } label: {
+                    Label("Alle Sensoren & Fernzugriff", systemImage: "globe")
                 }
                 if draft != nil {
                     TextField("Gerätename", text: binding(\.deviceName))
@@ -55,6 +58,12 @@ struct SettingsView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     Stepper("Abstand: \(draft!.notifyCooldownS) s", value: binding(\.notifyCooldownS), in: 5...3600, step: 5)
                     Button("Push-Test senden") { Task { await client.command("test_notification") } }
+                    Toggle("Status für Fernzugriff senden", isOn: Binding(
+                        get: { draft?.remoteEnabled ?? true },
+                        set: { draft?.remoteEnabled = $0 }))
+                    Stepper("Status alle \((draft?.remoteIntervalS ?? 600) / 60) Min",
+                            value: Binding(get: { draft?.remoteIntervalS ?? 600 }, set: { draft?.remoteIntervalS = $0 }),
+                            in: 60...3600, step: 60)
                 } header: { Text("Push, auch wenn die App geschlossen ist (ntfy)") } footer: {
                     Text("Der Sensor sendet selbst eine Push-Nachricht über ntfy.sh. Installiere die kostenlose App „ntfy“ und abonniere dort dasselbe Thema. Wähle ein schwer zu erratendes Thema.")
                 }
@@ -110,6 +119,7 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Einstellungen")
+        .sensorToolbar()
         .task {
             if client.config == nil { await client.loadConfig() }
             if draft == nil { draft = client.config }

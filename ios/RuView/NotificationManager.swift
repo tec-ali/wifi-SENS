@@ -3,7 +3,7 @@ import UserNotifications
 
 final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationManager()
-    private var lastSent = Date.distantPast
+    private var lastSent: [String: Date] = [:]
 
     func setup() {
         UNUserNotificationCenter.current().delegate = self
@@ -17,12 +17,12 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         let d = UserDefaults.standard
         guard d.object(forKey: "notifyEnabled") == nil || d.bool(forKey: "notifyEnabled") else { return }
         let cooldown = d.object(forKey: "notifyCooldown") as? Double ?? 30
-        guard Date().timeIntervalSince(lastSent) >= cooldown else { return }
-        lastSent = Date()
+        guard Date().timeIntervalSince(lastSent[deviceName] ?? .distantPast) >= cooldown else { return }
+        lastSent[deviceName] = Date()
 
         let content = UNMutableNotificationContent()
-        content.title = "Bewegung erkannt"
-        content.body = "\(deviceName): Jemand bewegt sich (Stärke \(Int(level)) %)."
+        content.title = "Bewegung erkannt – \(deviceName)"
+        content.body = "Jemand bewegt sich (Stärke \(Int(level)) %)."
         content.sound = (d.object(forKey: "notifySound") == nil || d.bool(forKey: "notifySound")) ? .default : nil
         content.interruptionLevel = .timeSensitive
         let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)

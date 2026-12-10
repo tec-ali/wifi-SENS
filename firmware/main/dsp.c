@@ -259,6 +259,7 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
     state_unlock();
 
     if (s_motion_state && !was) netmon_motion_event(s_level_ema);
+    if (!s_motion_state && was) netmon_motion_clear();
 }
 
 static void detrend_window(int j)

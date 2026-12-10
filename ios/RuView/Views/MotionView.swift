@@ -83,7 +83,7 @@ struct MotionView: View {
             .padding()
         }
         .navigationTitle("Bewegung")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ConnectionBadge() } }
+        .sensorToolbar()
     }
 }
 

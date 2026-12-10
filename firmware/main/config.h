@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 
-#define RUVIEW_FW_VERSION "1.1.0"
+#define RUVIEW_FW_VERSION "1.2.0"
 
 typedef struct {
     char     device_name[32];
@@ -34,6 +34,10 @@ typedef struct {
     uint8_t  ina219_scl;
     float    ina219_shunt_ohm;
     float    supply_voltage;   /* fuer die Schaetzung ohne Sensor       */
+
+    /* Fernzugriff: Status an <ntfy_topic>-status (ab v1.2, nur anhaengen!) */
+    bool     remote_enabled;
+    uint16_t remote_interval_s;
 } ruview_config_t;
 
 void      config_init(void);

@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct RuViewApp: App {
-    @StateObject private var client = DeviceClient()
+    @StateObject private var store = DeviceStore()
     @StateObject private var phone = PhoneNetwork()
     @Environment(\.scenePhase) private var phase
 
@@ -13,48 +13,52 @@ struct RuViewApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environmentObject(client)
+                .environmentObject(store)
                 .environmentObject(phone)
                 .preferredColorScheme(.dark)
                 .onAppear {
                     NotificationManager.shared.requestPermission()
-                    if !client.host.isEmpty { client.connect() }
+                    store.connectAll()
                 }
                 .onChange(of: phase) { _, newPhase in
-                    if newPhase == .active, !client.host.isEmpty, client.state == .disconnected { client.connect() }
+                    if newPhase == .active { store.connectAll() }
                 }
         }
     }
 }
 
 struct RootView: View {
-    @EnvironmentObject var client: DeviceClient
+    @EnvironmentObject var store: DeviceStore
 
     var body: some View {
         Group {
-            if client.host.isEmpty {
-                NavigationStack { SetupView(firstRun: true) }
-            } else {
+            if let client = store.selected {
                 MainTabs()
+                    .environmentObject(client)
+                    .overlay(alignment: .top) { ToastView().environmentObject(client) }
+            } else {
+                NavigationStack { AddSensorView(firstRun: true) }
             }
         }
-        .overlay(alignment: .top) { ToastView() }
+        .animation(.snappy, value: store.selectedID)
     }
 }
 
 struct MainTabs: View {
+    @EnvironmentObject var client: DeviceClient
+
     var body: some View {
         TabView {
             NavigationStack { DashboardView() }
-                .tabItem { Label("Übersicht", systemImage: "waveform.path.ecg") }
+                .tabItem { Label("Übersicht", systemImage: "house.fill") }
             NavigationStack { MotionView() }
                 .tabItem { Label("Bewegung", systemImage: "figure.walk.motion") }
             NavigationStack { NetworkView() }
                 .tabItem { Label("Netzwerk", systemImage: "wifi") }
             NavigationStack { ControlView() }
                 .tabItem { Label("Steuerung", systemImage: "slider.horizontal.3") }
-            NavigationStack { SettingsView() }
-                .tabItem { Label("Einstellungen", systemImage: "gearshape") }
+            NavigationStack { SettingsView().id(client.id) }
+                .tabItem { Label("Einstellungen", systemImage: "gearshape.fill") }
         }
     }
 }
@@ -75,5 +79,52 @@ struct ToastView: View {
                     withAnimation { client.toast = nil }
                 }
         }
+    }
+}
+
+/// Sensor-Auswahl in der Titelleiste (auf allen Tabs)
+struct SensorTitleMenu: View {
+    @EnvironmentObject var store: DeviceStore
+    @EnvironmentObject var client: DeviceClient
+
+    var body: some View {
+        Menu {
+            ForEach(store.clients) { c in
+                Button {
+                    store.select(c)
+                } label: {
+                    Label(c.deviceName, systemImage: c.id == client.id ? "checkmark" : "sensor.fill")
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                ModeIcon(client: client)
+                Text(client.deviceName).font(.headline)
+                Image(systemName: "chevron.down.circle.fill")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
+        }
+    }
+}
+
+struct ModeIcon: View {
+    @ObservedObject var client: DeviceClient
+    var body: some View {
+        switch client.mode {
+        case .local: StatusDot(color: client.live?.motion == true ? .red : .green, pulsing: client.live?.motion == true)
+        case .remote: Image(systemName: "globe").font(.caption).foregroundStyle(.cyan)
+        case .offline: StatusDot(color: .gray, pulsing: false)
+        }
+    }
+}
+
+extension View {
+    /// Titelleiste mit Sensor-Auswahl
+    func sensorToolbar() -> some View {
+        toolbar {
+            ToolbarItem(placement: .principal) { SensorTitleMenu() }
+        }
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

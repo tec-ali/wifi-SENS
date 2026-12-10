@@ -148,6 +148,8 @@ static cJSON *config_json(const ruview_config_t *c)
     cJSON_AddNumberToObject(j, "ina219_scl", c->ina219_scl);
     cJSON_AddNumberToObject(j, "ina219_shunt_ohm", c->ina219_shunt_ohm);
     cJSON_AddNumberToObject(j, "supply_voltage", c->supply_voltage);
+    cJSON_AddBoolToObject(j, "remote_enabled", c->remote_enabled);
+    cJSON_AddNumberToObject(j, "remote_interval_s", c->remote_interval_s);
     cJSON_AddNumberToObject(j, "threshold_index", dsp_threshold(c->range_m, c->sensitivity));
     return j;
 }
@@ -296,6 +298,8 @@ static esp_err_t h_config_post(httpd_req_t *req)
     SET_NUM("ina219_scl", ina219_scl);
     SET_NUM("ina219_shunt_ohm", ina219_shunt_ohm);
     SET_NUM("supply_voltage", supply_voltage);
+    SET_BOOL("remote_enabled", remote_enabled);
+    SET_NUM("remote_interval_s", remote_interval_s);
     cJSON_Delete(in);
 
     config_set(&c);
@@ -304,6 +308,8 @@ static esp_err_t h_config_post(httpd_req_t *req)
     if (c.tx_power_dbm != old.tx_power_dbm) wifi_mgr_apply_tx_power(c.tx_power_dbm);
     if (c.ina219_enabled != old.ina219_enabled || c.ina219_sda != old.ina219_sda ||
         c.ina219_scl != old.ina219_scl) power_reconfigure();
+    if (strcmp(c.ntfy_topic, old.ntfy_topic) || strcmp(c.device_name, old.device_name) ||
+        c.remote_enabled != old.remote_enabled) netmon_status_now();
     return send_json(req, config_json(&c));
 }
 

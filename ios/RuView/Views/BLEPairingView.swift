@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct BLEPairingView: View {
-    @EnvironmentObject var client: DeviceClient
+    var onDone: () -> Void = {}
+    @EnvironmentObject var store: DeviceStore
     @StateObject private var ble = BLEProvisioner()
     @Environment(\.dismiss) private var dismiss
     @State private var ssid = ""
@@ -36,11 +37,10 @@ struct BLEPairingView: View {
                     }
                     .padding(.vertical, 6)
                     Button {
-                        client.disconnect()
-                        client.host = ip
-                        client.connect()
+                        store.add(name: ble.status?.name ?? ble.connectedName ?? "", host: ip)
                         ble.disconnect()
                         dismiss()
+                        onDone()
                     } label: {
                         Text("Sensor verwenden").bold().frame(maxWidth: .infinity)
                     }

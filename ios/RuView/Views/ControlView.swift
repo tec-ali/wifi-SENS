@@ -81,7 +81,7 @@ struct ControlView: View {
             }
         }
         .navigationTitle("Steuerung")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ConnectionBadge() } }
+        .sensorToolbar()
         .confirmationDialog("Sensor neu starten?", isPresented: $confirmRestart, titleVisibility: .visible) {
             Button("Neu starten") { Task { await client.command("restart") } }
         }

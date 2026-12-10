@@ -1,24 +1,29 @@
 import SwiftUI
 
-struct SetupView: View {
+struct AddSensorView: View {
     var firstRun: Bool
-    @EnvironmentObject var client: DeviceClient
+    @EnvironmentObject var store: DeviceStore
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var discovery = Discovery()
+    @StateObject private var helper = SetupHelper()
     @State private var manualHost = ""
+    @State private var manualName = ""
     @State private var networks: [WiFiNetwork] = []
     @State private var ssid = ""
     @State private var password = ""
     @State private var scanningWiFi = false
-    @State private var setupHost: String?
+    @State private var showHotspot = false
 
     var body: some View {
         Form {
             if firstRun {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "wifi.circle.fill").font(.system(size: 48)).foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Image(systemName: "dot.radiowaves.left.and.right")
+                            .font(.system(size: 44)).foregroundStyle(.tint)
+                            .symbolEffect(.variableColor.iterative, options: .repeating)
                         Text("Willkommen bei RuView").font(.title2.bold())
-                        Text("Verbinde die App mit deinem ESP32-C6-Sensor. Ein neuer Sensor lässt sich am einfachsten per Bluetooth mit deinem WLAN koppeln.")
+                        Text("Füge deinen ersten ESP32-C6-Sensor hinzu. Weitere Sensoren (z. B. „Oben“ und „Unten“) kannst du jederzeit über das Menü ergänzen.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
@@ -27,13 +32,13 @@ struct SetupView: View {
 
             Section {
                 NavigationLink {
-                    BLEPairingView()
+                    BLEPairingView(onDone: { dismissIfNeeded() })
                 } label: {
                     Label("Neuen Sensor per Bluetooth koppeln", systemImage: "dot.radiowaves.left.and.right")
                         .font(.headline)
                 }
-            } header: { Text("Empfohlen") } footer: {
-                Text("Der Sensor wird per Bluetooth mit deinem WLAN verbunden. Danach verbindet sich die App automatisch.")
+            } header: { Text("Neuer Sensor") } footer: {
+                Text("Der Sensor wird per Bluetooth mit deinem WLAN verbunden und automatisch hinzugefügt.")
             }
 
             Section {
@@ -41,43 +46,53 @@ struct SetupView: View {
                     Task { await discovery.scan() }
                 } label: {
                     HStack {
-                        Label("Sensoren im Netzwerk suchen", systemImage: "magnifyingglass")
+                        Label("Sensoren im WLAN suchen", systemImage: "magnifyingglass")
                         Spacer()
                         if discovery.scanning { ProgressView(value: discovery.progress).frame(width: 60) }
                     }
                 }
                 .disabled(discovery.scanning)
                 ForEach(discovery.devices) { d in
+                    let known = store.clients.contains { $0.host == d.host }
                     Button {
-                        if d.setupMode { setupHost = d.host } else { use(d.host) }
+                        if d.setupMode { showHotspot = true; manualHost = d.host } else { add(d.name, d.host) }
                     } label: {
-                        VStack(alignment: .leading) {
-                            Text(d.name).font(.headline)
-                            Text("\(d.host) · FW \(d.firmware)" + (d.setupMode ? " · Setup-Modus" : ""))
-                                .font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(d.name).font(.headline)
+                                Text("\(d.host) · FW \(d.firmware)" + (d.setupMode ? " · Setup-Modus" : ""))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: known ? "checkmark.circle.fill" : "plus.circle.fill")
+                                .foregroundStyle(known ? .green : .accentColor)
                         }
                     }
                 }
                 if !discovery.scanning && discovery.devices.isEmpty && discovery.progress >= 1 {
                     Text("Kein Sensor gefunden. Sind iPhone und Sensor im selben WLAN?").foregroundStyle(.secondary)
                 }
-            } header: { Text("Bereits eingerichteten Sensor im WLAN suchen") }
+            } header: { Text("Bereits eingerichteter Sensor") }
 
-            Section("Manuell / Setup-Hotspot") {
-                TextField("IP-Adresse, z. B. 192.168.178.50", text: $manualHost)
+            Section("Manuell") {
+                TextField("Name, z. B. Oben", text: $manualName)
+                TextField("IP-Adresse, z. B. 192.168.0.50", text: $manualHost)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Verbinden") { use(manualHost.trimmingCharacters(in: .whitespaces)) }
+                Button("Hinzufügen") { add(manualName, manualHost.trimmingCharacters(in: .whitespaces)) }
                     .disabled(manualHost.isEmpty)
-                Button("Setup-Hotspot (192.168.4.1) einrichten") { setupHost = "192.168.4.1" }
+                Button("Über Setup-Hotspot (192.168.4.1) einrichten") {
+                    manualHost = "192.168.4.1"
+                    showHotspot = true
+                }
             }
 
-            if setupHost != nil || (!firstRun && client.isConnected) {
+            if showHotspot {
                 Section {
                     Button {
                         Task {
                             scanningWiFi = true
-                            networks = await client.scanWiFi(host: setupHost)
+                            networks = await helper.client.scanWiFi(host: manualHost)
                             scanningWiFi = false
                         }
                     } label: {
@@ -90,44 +105,38 @@ struct SetupView: View {
                     if !networks.isEmpty {
                         Picker("Netz", selection: $ssid) {
                             Text("Bitte wählen").tag("")
-                            ForEach(networks) { n in
-                                Text("\(n.ssid) (\(n.rssi) dBm)").tag(n.ssid)
-                            }
+                            ForEach(networks) { n in Text("\(n.ssid) (\(n.rssi) dBm)").tag(n.ssid) }
                         }
                     }
                     TextField("SSID", text: $ssid).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Passwort", text: $password)
                     Button("Auf Sensor speichern") {
-                        Task {
-                            _ = await client.setWiFi(ssid: ssid, password: password, host: setupHost)
-                        }
+                        Task { _ = await helper.client.setWiFi(ssid: ssid, password: password, host: manualHost) }
                     }
                     .disabled(ssid.isEmpty)
-                } header: { Text("WLAN des Sensors") } footer: {
-                    Text("Nur 2,4-GHz-Netze. Danach startet der Sensor neu und verbindet sich mit deinem WLAN. Verbinde das iPhone wieder mit deinem WLAN und suche den Sensor erneut.")
-                }
-            }
-
-            if !client.host.isEmpty && !firstRun {
-                Section {
-                    Button("Neu verbinden") { client.reconnect() }
-                    Button("Sensor trennen", role: .destructive) {
-                        client.disconnect()
-                        client.host = ""
-                    }
+                } header: { Text("WLAN über Setup-Hotspot") } footer: {
+                    Text("iPhone zuerst mit „RuView-Setup-…“ verbinden (Passwort ruview1234). Nur 2,4-GHz-Netze. Danach iPhone zurück ins eigene WLAN und den Sensor oben suchen.")
                 }
             }
         }
-        .navigationTitle(firstRun ? "Einrichtung" : "Verbindung")
-        .onAppear { manualHost = client.host }
+        .navigationTitle(firstRun ? "Einrichtung" : "Sensor hinzufügen")
     }
 
-    private func use(_ host: String) {
+    private func add(_ name: String, _ host: String) {
         guard !host.isEmpty else { return }
-        client.disconnect()
-        client.host = host
-        client.connect()
+        store.add(name: name, host: host)
+        dismissIfNeeded()
     }
+
+    private func dismissIfNeeded() {
+        if !firstRun { dismiss() }
+    }
+}
+
+/// Hilfs-Client für Setup-Aufrufe an eine beliebige Adresse
+@MainActor
+final class SetupHelper: ObservableObject {
+    let client = DeviceClient(device: SensorDevice(name: "Setup", host: "192.168.4.1"))
 }
 
 struct HelpView: View {

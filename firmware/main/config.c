@@ -1,5 +1,6 @@
 #include "config.h"
 #include <string.h>
+#include <stddef.h>
 #include "nvs.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -44,6 +45,8 @@ void config_defaults(ruview_config_t *c)
     c->ina219_scl        = 7;
     c->ina219_shunt_ohm  = 0.1f;
     c->supply_voltage    = 5.0f;
+    c->remote_enabled    = true;
+    c->remote_interval_s = 600;
 }
 
 static void clamp_cfg(ruview_config_t *c)
@@ -65,6 +68,7 @@ static void clamp_cfg(ruview_config_t *c)
     c->ina219_scl        = clampi(c->ina219_scl, 0, 30);
     c->ina219_shunt_ohm  = clampf(c->ina219_shunt_ohm, 0.001f, 10.0f);
     c->supply_voltage    = clampf(c->supply_voltage, 1.0f, 24.0f);
+    c->remote_interval_s = clampi(c->remote_interval_s, 60, 3600);
 }
 
 static esp_err_t save(const ruview_config_t *c)
@@ -88,9 +92,12 @@ void config_init(void)
     if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
         stored_t st;
         size_t len = sizeof(st);
-        if (nvs_get_blob(h, KEY, &st, &len) == ESP_OK && len == sizeof(st) && st.magic == CFG_MAGIC) {
-            s_cfg = st.cfg;
-            ESP_LOGI(TAG, "Konfiguration geladen");
+        /* aeltere Versionen speichern einen kuerzeren Block: neue Felder behalten Standardwerte */
+        const size_t hdr = offsetof(stored_t, cfg);
+        if (nvs_get_blob(h, KEY, &st, &len) == ESP_OK && len > hdr && len <= sizeof(st) &&
+            st.magic == CFG_MAGIC) {
+            memcpy(&s_cfg, &st.cfg, len - hdr);
+            ESP_LOGI(TAG, "Konfiguration geladen (%u Bytes)", (unsigned)len);
         } else {
             ESP_LOGW(TAG, "Keine gueltige Konfiguration, verwende Standardwerte");
         }
