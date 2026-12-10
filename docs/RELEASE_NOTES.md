@@ -1,0 +1,32 @@
+## RuView – WLAN-Sensing mit ESP32-C6 + iOS-App
+
+### Dateien
+
+| Datei | Wofür |
+|---|---|
+| **RuView.ipa** | iOS-App (unsigniert, z. B. mit Sideloadly/AltStore installieren) |
+| **ruview-c6-full.bin** | Komplette Firmware – an Adresse **0x0** flashen |
+| **flash.bat** / **flash.sh** | Flash-Skripte für Windows bzw. macOS/Linux (neben `ruview-c6-full.bin` legen) |
+| **Anleitung.md** | Vollständige Anleitung |
+| ruview-c6-app.bin, bootloader.bin, partition-table.bin, flash_args | Einzeldateien für Profis (`esptool … @flash_args`) |
+
+### Schnellstart
+
+1. **Firmware flashen:** Im Browser unter https://espressif.github.io/esptool-js/ → *Connect* → `ruview-c6-full.bin` an **0x0** → *Program*.
+   Alternativ `flash.bat` (Windows) bzw. `./flash.sh` (Mac/Linux).
+2. **App installieren:** `RuView.ipa` mit Sideloadly oder AltStore und deiner Apple-ID aufs iPhone laden.
+3. **Koppeln:** App öffnen → **Neuen Sensor per Bluetooth koppeln** → Sensor wählen → WLAN wählen → Passwort → *Verbinden*.
+4. **Kalibrieren:** Raum verlassen → *Steuerung → Leeren Raum kalibrieren*.
+
+### Neu in 1.1.0
+- WLAN-Kopplung per **Bluetooth** direkt aus der App (kein Hotspot-Wechsel mehr nötig)
+- Sensor verbindet sich sofort mit dem neuen WLAN und meldet seine IP an die App
+- Release enthält Flash-Skripte und Anleitung
+
+### Funktionen
+Herzschlag (experimentell) und Atmung pro Minute · einstellbare Reichweite und Empfindlichkeit ·
+Bewegungsanzeige mit Verlauf, CSI-Wasserfall und Ereignisliste · Benachrichtigung „Bewegung erkannt“ ·
+Push bei geschlossener App über ntfy · LED-Steuerung, Kalibrierung, Neustart · Netzwerk- und
+Internet-Infos · Stromverbrauch (geschätzt oder per INA219 gemessen)
+
+> Hinweis: Die Herzfrequenz aus WLAN-Signalen ist experimentell. Das ist kein Medizinprodukt.

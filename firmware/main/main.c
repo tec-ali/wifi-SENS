@@ -14,6 +14,7 @@
 #include "led.h"
 #include "netmon.h"
 #include "web.h"
+#include "ble_prov.h"
 
 #define TAG "main"
 
@@ -35,6 +36,7 @@ void app_main(void)
     wifi_mgr_start();
     netmon_start();
     web_start();
+    ble_prov_start();
 
     TickType_t last = xTaskGetTickCount();
     uint32_t tick = 0;

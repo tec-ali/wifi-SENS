@@ -18,11 +18,22 @@ struct SetupView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "wifi.circle.fill").font(.system(size: 48)).foregroundStyle(.tint)
                         Text("Willkommen bei RuView").font(.title2.bold())
-                        Text("Verbinde die App mit deinem ESP32-C6-Sensor. Ist der Sensor neu, verbinde das iPhone zuerst in den WLAN-Einstellungen mit dem Hotspot „RuView-Setup-…“ (Passwort: ruview1234).")
+                        Text("Verbinde die App mit deinem ESP32-C6-Sensor. Ein neuer Sensor lässt sich am einfachsten per Bluetooth mit deinem WLAN koppeln.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
                 }
+            }
+
+            Section {
+                NavigationLink {
+                    BLEPairingView()
+                } label: {
+                    Label("Neuen Sensor per Bluetooth koppeln", systemImage: "dot.radiowaves.left.and.right")
+                        .font(.headline)
+                }
+            } header: { Text("Empfohlen") } footer: {
+                Text("Der Sensor wird per Bluetooth mit deinem WLAN verbunden. Danach verbindet sich die App automatisch.")
             }
 
             Section {
@@ -50,9 +61,9 @@ struct SetupView: View {
                 if !discovery.scanning && discovery.devices.isEmpty && discovery.progress >= 1 {
                     Text("Kein Sensor gefunden. Sind iPhone und Sensor im selben WLAN?").foregroundStyle(.secondary)
                 }
-            } header: { Text("Automatisch") }
+            } header: { Text("Bereits eingerichteten Sensor im WLAN suchen") }
 
-            Section("Manuell") {
+            Section("Manuell / Setup-Hotspot") {
                 TextField("IP-Adresse, z. B. 192.168.178.50", text: $manualHost)
                     .keyboardType(.numbersAndPunctuation)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()

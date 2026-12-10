@@ -20,6 +20,7 @@ static esp_netif_t *s_sta, *s_ap;
 static bool s_connected, s_ap_active, s_has_creds;
 static int s_retry;
 static uint32_t s_disconnects;
+static volatile int s_last_reason;
 static esp_timer_handle_t s_reconnect_timer;
 static char s_hostname[32];
 static char s_ap_ssid[33];
@@ -57,6 +58,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (s_has_creds) esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t *d = data;
+        s_last_reason = d->reason;
         if (!s_has_creds) return;
         if (s_connected) s_disconnects++;
         s_connected = false;
@@ -207,4 +209,33 @@ int wifi_mgr_scan(wifi_scan_entry_t *out, int max)
     }
     free(recs);
     return n;
+}
+
+int wifi_mgr_last_reason(void) { return s_last_reason; }
+
+esp_err_t wifi_mgr_connect(const char *ssid, const char *pass)
+{
+    esp_err_t err = wifi_mgr_set_credentials(ssid, pass);
+    if (err != ESP_OK) return err;
+    s_has_creds = true;
+    s_retry = 0;
+    s_last_reason = 0;
+
+    wifi_config_t sta = { 0 };
+    strlcpy((char *)sta.sta.ssid, ssid, sizeof(sta.sta.ssid));
+    strlcpy((char *)sta.sta.password, pass ? pass : "", sizeof(sta.sta.password));
+    sta.sta.threshold.authmode = (pass && pass[0]) ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;
+    sta.sta.pmf_cfg.capable = true;
+
+    bool was_connected = s_connected;
+    if (was_connected) esp_wifi_disconnect();   /* Event verbindet danach neu */
+    wifi_mode_t mode;
+    esp_wifi_get_mode(&mode);
+    if (mode == WIFI_MODE_AP) esp_wifi_set_mode(WIFI_MODE_APSTA);
+    esp_wifi_set_config(WIFI_IF_STA, &sta);
+    esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
+    esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
+    if (!was_connected) esp_wifi_connect();
+    ESP_LOGI(TAG, "Verbinde mit neuem WLAN '%s'", ssid);
+    return ESP_OK;
 }

@@ -22,22 +22,23 @@ ios/        SwiftUI-App (XcodeGen-Projekt)
 | Steuerung: LED, Helligkeit, Sensor finden, Kalibrierung, Neustart, Reset | ✅ | ✅ |
 | Netzwerk-Infos: SSID, Signal, Kanal, IP, Gateway, DNS, Ping, Paketverlust, Internet, öffentliche IP | ✅ | ✅ |
 | Stromverbrauch: Leistung, Strom, Spannung, Energie, Hochrechnung | ✅ | geschätzt oder per INA219 gemessen |
-| WLAN-Einrichtung über Setup-Hotspot | ✅ | ✅ |
+| WLAN-Kopplung per Bluetooth (oder Setup-Hotspot) | ✅ | ✅ |
 
 ## 1. Dateien holen
 
-Bei jedem Push baut GitHub Actions automatisch alles
-(Repo → **Actions** → „Build RuView“ → letzter Lauf → **Artifacts**):
+**Releases** (rechts auf der Repo-Seite) → neueste Version. Dort liegen:
+`RuView.ipa`, `ruview-c6-full.bin`, `flash.bat`, `flash.sh`, `Anleitung.md` und Einzeldateien.
 
-- `RuView-ipa` → `RuView.ipa`
-- `ruview-firmware-esp32c6` → `ruview-c6-full.bin` (+ Einzeldateien)
-
-Mit einem Tag (`git tag v1.0.0 && git push --tags`) entsteht zusätzlich ein GitHub-Release.
+Jeder Push baut außerdem automatisch (Repo → **Actions** → „Build RuView“ → **Artifacts**).
+Ein neues Release entsteht mit einem Tag: `git tag v1.2.0 && git push origin v1.2.0`.
 
 ## 2. Firmware auf den ESP32-C6 flashen
 
 **Am einfachsten im Browser (Chrome/Edge):** <https://espressif.github.io/esptool-js/>
 → *Connect* → Datei `ruview-c6-full.bin` an Adresse **0x0** → *Program*.
+
+**Oder mit dem Skript aus dem Release:** `flash.bat` (Windows) bzw. `./flash.sh` (Mac/Linux),
+neben `ruview-c6-full.bin` legen und starten (Python 3 muss installiert sein).
 
 **Oder per Kommandozeile:**
 
@@ -70,16 +71,22 @@ Die `.ipa` ist **unsigniert**. Signiere sie beim Installieren mit deiner Apple-I
 Alternativ mit Xcode auf einem Mac: `brew install xcodegen && cd ios && xcodegen generate`,
 `RuView.xcodeproj` öffnen, eigenes Team auswählen, auf das iPhone ausführen.
 
-## 4. Einrichtung
+## 4. Einrichtung (Kopplung mit deinem WLAN)
 
-1. ESP32-C6 mit Strom versorgen. Die LED **blinkt blau**, der Hotspot **`RuView-Setup-XXXX`** ist aktiv
-   (Passwort **`ruview1234`**).
-2. iPhone mit diesem Hotspot verbinden, App öffnen → **Setup-Hotspot (192.168.4.1) einrichten**
-   → WLAN suchen → dein **2,4-GHz**-WLAN wählen, Passwort eingeben → speichern.
-   (Geht auch im Browser über `http://192.168.4.1`.)
-3. iPhone zurück ins eigene WLAN → in der App **Sensoren im Netzwerk suchen** → Sensor antippen.
-4. Den Zugriff auf das lokale Netzwerk und die Mitteilungen erlauben.
-5. **Raum verlassen** → *Steuerung → Leeren Raum kalibrieren*.
+**Per Bluetooth (empfohlen):**
+
+1. ESP32-C6 mit Strom versorgen (die LED blinkt blau).
+2. App öffnen → **Neuen Sensor per Bluetooth koppeln** → Bluetooth erlauben → Sensor `RuView-XXXX` antippen.
+3. Die App zeigt die WLAN-Netze, die der Sensor sieht → dein **2,4-GHz**-WLAN wählen → Passwort → **Verbinden**.
+4. Der Sensor verbindet sich und meldet seine IP → **Sensor verwenden**. Fertig.
+5. Den Zugriff auf das lokale Netzwerk und die Mitteilungen erlauben.
+6. **Raum verlassen** → *Steuerung → Leeren Raum kalibrieren*.
+
+Bluetooth ist aus Sicherheitsgründen nur **in den ersten 5 Minuten nach dem Einschalten** und im
+Setup-Modus aktiv. Zum erneuten Koppeln (z. B. bei einem neuen Router) den Sensor kurz vom Strom trennen.
+
+**Alternativ über den Setup-Hotspot:** iPhone mit `RuView-Setup-XXXX` (Passwort `ruview1234`) verbinden →
+App → *Setup-Hotspot (192.168.4.1) einrichten* oder im Browser `http://192.168.4.1` öffnen.
 
 ## Aufstellung & Tipps
 
