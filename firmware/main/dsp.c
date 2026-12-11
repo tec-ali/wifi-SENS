@@ -1,13 +1,17 @@
 /*
- * Signalverarbeitung fuer WLAN-CSI:
+ * Signalverarbeitung fuer WLAN-CSI, bis zu zwei Messstrecken:
+ *   Strecke 0: Router -> Sensor (Ping-Antworten)
+ *   Strecke 1: Partner-Sensor -> Sensor (ESP-NOW, wenn gekoppelt)
+ *
  *  - Bewegung: Variationskoeffizient der (pro Paket normierten) Unterträger-
  *    Amplituden ueber ein 1-s-Fenster, relativ zum Grundrauschen.
  *  - Atmung / Herzschlag: Amplitudenverlauf von 16 Unterträgern, auf 10 Hz
  *    gemittelt, 25.6 s Fenster, Hann-Fenster + DFT in den Frequenzbaendern,
  *    normierte Leistungsspektren werden aufsummiert (phasenunabhaengig).
+ *  - Fusion: Bewegung/Anwesenheit, wenn eine Strecke anschlaegt; Vitalwerte
+ *    von der Strecke mit der hoeheren Signalsicherheit.
  *
- *  Herzfrequenz aus CSI-Amplituden ist experimentell und nur bei ruhig
- *  sitzender/liegender Person nahe am Sensor brauchbar.
+ *  Herzfrequenz aus CSI-Amplituden ist experimentell.
  */
 #include "dsp.h"
 #include <math.h>
@@ -24,59 +28,71 @@
 
 #define TAG "dsp"
 
-#define WIN_MAX     100          /* max. Pakete im Bewegungsfenster      */
-#define VFS         10.0f        /* Abtastrate Vitalsignal [Hz]          */
-#define VN          256          /* Fensterlaenge Vitalsignal (25.6 s)   */
-#define VSC         16           /* Anzahl ausgewerteter Unterträger     */
-#define K_LO        3            /* 0.12 Hz =  7 /min                    */
-#define K_BR_HI     15           /* 0.59 Hz = 35 /min                    */
-#define K_HR_LO     19           /* 0.74 Hz = 45 /min                    */
-#define K_HR_HI     51           /* 1.99 Hz = 120 /min                   */
+#define NLINKS      2
+#define WIN_MAX     100
+#define VFS         10.0f
+#define VN          256
+#define VSC         16
+#define K_LO        3
+#define K_BR_HI     15
+#define K_HR_LO     19
+#define K_HR_HI     51
 
 static const uint8_t VSC_IDX[VSC] = { 2, 5, 8, 11, 14, 17, 20, 23, 40, 43, 46, 49, 52, 55, 58, 61 };
 
+typedef struct {
+    /* Bewegungsfenster */
+    uint8_t  win[WIN_MAX][RUVIEW_MAX_SC];
+    float    win_scale[WIN_MAX];
+    int      win_pos, win_cnt, nsc;
+    uint16_t len_lock;
+    int      len_mismatch;
+    int64_t  last_sample_us;
+    /* Vitalsignal */
+    float    vbuf[VSC][VN];
+    int      vpos, vcnt;
+    float    bin_acc[VSC];
+    int      bin_n;
+    int64_t  bin_start;
+    /* Zustand */
+    float    floor;
+    float    level_ema;
+    float    index;
+    bool     motion_now;
+    int64_t  last_motion_us;
+    float    presence_hist;
+    uint32_t rate_cnt;
+    float    rate;
+    /* Vitalergebnisse */
+    vitals_state_t vstate;
+    float    br_bpm, br_conf, hr_bpm, hr_conf;
+    /* Kalibrierung */
+    double   calib_sum;
+    int      calib_n;
+} link_t;
+
+static link_t s_link[NLINKS];
 static QueueHandle_t s_q;
-
-/* Bewegungsfenster */
-static uint8_t s_win[WIN_MAX][RUVIEW_MAX_SC];
-static float   s_win_scale[WIN_MAX];
-static int     s_win_pos, s_win_cnt, s_nsc;
-static uint16_t s_len_lock;
-static int     s_len_mismatch;
-
-/* Vitalsignal */
-static float   s_vbuf[VSC][VN];
-static int     s_vpos, s_vcnt;
-static float   s_bin_acc[VSC];
-static int     s_bin_n;
-static int64_t s_bin_start;
-static float   s_cos[VN], s_sin[VN];
-static float   s_x[VN], s_hann[VN];
+static float   s_cos[VN], s_sin[VN], s_hann[VN];
+static float   s_x[VN];
 static float   s_spec[K_HR_HI + 2];
 
-/* Zustand */
-static float   s_floor = -1;
-static float   s_level_ema;
-static bool    s_motion_now, s_motion_state;
+static bool    s_motion_state;
 static int64_t s_last_motion_us = -100000000LL;
-static float   s_presence_hist;     /* gleitender Anteil "aktiv"          */
-static uint32_t s_rate_cnt;
 static int64_t s_rate_t0;
+static float   s_br_bpm, s_hr_bpm;
 
-/* Kalibrierung */
 static volatile bool s_calib_req;
 static volatile uint16_t s_calib_secs;
 static bool    s_calib_active;
 static int64_t s_calib_t0, s_calib_len_us;
-static double  s_calib_sum;
-static int     s_calib_n;
 
 float dsp_threshold(float range_m, uint8_t sensitivity)
 {
     float eff = 0.6f * (range_m / 10.0f) + 0.4f * (sensitivity / 100.0f);
     if (eff < 0) eff = 0;
     if (eff > 1) eff = 1;
-    return 6.0f - 4.8f * eff;   /* 6.0 (unempfindlich) .. 1.2 (sehr empfindlich) */
+    return 6.0f - 4.8f * eff;
 }
 
 void dsp_push_sample(const csi_sample_t *s)
@@ -95,94 +111,98 @@ void dsp_reset_calibration(void)
     ruview_config_t cfg;
     config_get(&cfg);
     cfg.baseline = 0;
+    cfg.baseline_partner = 0;
     config_set(&cfg);
-    s_floor = -1;
+    for (int i = 0; i < NLINKS; i++) s_link[i].floor = -1;
 }
 
-static void reset_windows(void)
+static void reset_windows(link_t *L)
 {
-    s_win_pos = s_win_cnt = 0;
-    s_vpos = s_vcnt = 0;
-    s_bin_n = 0;
-    memset(s_bin_acc, 0, sizeof(s_bin_acc));
-    s_bin_start = 0;
+    L->win_pos = L->win_cnt = 0;
+    L->vpos = L->vcnt = 0;
+    L->bin_n = 0;
+    memset(L->bin_acc, 0, sizeof(L->bin_acc));
+    L->bin_start = 0;
 }
 
-static void push_vital_bin(void)
+static void push_vital_bin(link_t *L)
 {
-    for (int j = 0; j < VSC; j++) s_vbuf[j][s_vpos] = s_bin_acc[j] / s_bin_n;
-    s_vpos = (s_vpos + 1) % VN;
-    if (s_vcnt < VN) s_vcnt++;
+    for (int j = 0; j < VSC; j++) L->vbuf[j][L->vpos] = L->bin_acc[j] / L->bin_n;
+    L->vpos = (L->vpos + 1) % VN;
+    if (L->vcnt < VN) L->vcnt++;
 }
 
 static void handle_sample(const csi_sample_t *s)
 {
-    /* Nur einen Pakettyp (CSI-Laenge) verwenden */
-    if (s_len_lock == 0) s_len_lock = s->len;
-    if (s->len != s_len_lock) {
-        if (++s_len_mismatch > 40) {
-            ESP_LOGI(TAG, "CSI-Laenge gewechselt %u -> %u", s_len_lock, s->len);
-            s_len_lock = s->len;
-            s_len_mismatch = 0;
-            reset_windows();
+    if (s->link >= NLINKS) return;
+    link_t *L = &s_link[s->link];
+
+    if (L->len_lock == 0) L->len_lock = s->len;
+    if (s->len != L->len_lock) {
+        if (++L->len_mismatch > 40) {
+            L->len_lock = s->len;
+            L->len_mismatch = 0;
+            reset_windows(L);
         }
         return;
     }
-    s_len_mismatch = 0;
-    s_nsc = s->n;
-    s_rate_cnt++;
+    L->len_mismatch = 0;
+    L->nsc = s->n;
+    L->rate_cnt++;
+    L->last_sample_us = s->ts_us;
 
     uint32_t sum = 0;
     int cnt = 0;
     for (int i = 0; i < s->n; i++) if (s->amp[i]) { sum += s->amp[i]; cnt++; }
     if (cnt < 8 || sum == 0) return;
-    float scale = (float)cnt / (float)sum;         /* 1 / mittlere Amplitude */
+    float scale = (float)cnt / (float)sum;
 
-    memcpy(s_win[s_win_pos], s->amp, s->n);
-    if (s->n < RUVIEW_MAX_SC) memset(&s_win[s_win_pos][s->n], 0, RUVIEW_MAX_SC - s->n);
-    s_win_scale[s_win_pos] = scale;
-    s_win_pos = (s_win_pos + 1) % WIN_MAX;
-    if (s_win_cnt < WIN_MAX) s_win_cnt++;
+    memcpy(L->win[L->win_pos], s->amp, s->n);
+    if (s->n < RUVIEW_MAX_SC) memset(&L->win[L->win_pos][s->n], 0, RUVIEW_MAX_SC - s->n);
+    L->win_scale[L->win_pos] = scale;
+    L->win_pos = (L->win_pos + 1) % WIN_MAX;
+    if (L->win_cnt < WIN_MAX) L->win_cnt++;
 
-    /* Vitalsignal auf 10 Hz mitteln */
-    if (s_bin_start == 0) s_bin_start = s->ts_us;
+    if (L->bin_start == 0) L->bin_start = s->ts_us;
     for (int j = 0; j < VSC; j++) {
         uint8_t idx = VSC_IDX[j];
-        s_bin_acc[j] += idx < s->n ? s->amp[idx] * scale : 0;
+        L->bin_acc[j] += idx < s->n ? s->amp[idx] * scale : 0;
     }
-    s_bin_n++;
-    int64_t dt = s->ts_us - s_bin_start;
+    L->bin_n++;
+    int64_t dt = s->ts_us - L->bin_start;
     if (dt >= 100000) {
         int bins = (int)(dt / 100000);
-        if (bins > 20) { reset_windows(); return; }       /* zu grosse Luecke */
-        for (int b = 0; b < bins; b++) push_vital_bin();  /* Luecken auffuellen */
-        memset(s_bin_acc, 0, sizeof(s_bin_acc));
-        s_bin_n = 0;
-        s_bin_start += (int64_t)bins * 100000;
+        if (bins > 20) { reset_windows(L); return; }
+        for (int b = 0; b < bins; b++) push_vital_bin(L);
+        memset(L->bin_acc, 0, sizeof(L->bin_acc));
+        L->bin_n = 0;
+        L->bin_start += (int64_t)bins * 100000;
     }
 
-    ruview_state_t *st = state_lock();
-    st->rssi = s->rssi;
-    st->csi_packets++;
-    state_unlock();
+    if (s->link == 0) {
+        ruview_state_t *st = state_lock();
+        st->rssi = s->rssi;
+        st->csi_packets++;
+        state_unlock();
+    }
 }
 
-static float compute_cv(int win)
+static float compute_cv(link_t *L, int win)
 {
-    int n = s_win_cnt < win ? s_win_cnt : win;
+    int n = L->win_cnt < win ? L->win_cnt : win;
     if (n < 5) return -1;
     float total = 0;
     int valid = 0;
-    for (int sc = 1; sc < s_nsc; sc++) {
+    for (int sc = 1; sc < L->nsc; sc++) {
         float sum = 0, sq = 0, raw = 0;
         for (int i = 0; i < n; i++) {
-            int p = (s_win_pos - 1 - i + WIN_MAX) % WIN_MAX;
-            float v = s_win[p][sc] * s_win_scale[p];
-            raw += s_win[p][sc];
+            int p = (L->win_pos - 1 - i + WIN_MAX) % WIN_MAX;
+            float v = L->win[p][sc] * L->win_scale[p];
+            raw += L->win[p][sc];
             sum += v;
             sq += v * v;
         }
-        if (raw / n < 3.0f) continue;          /* Null-/Rand-Unterträger */
+        if (raw / n < 3.0f) continue;
         float mean = sum / n;
         float var = sq / n - mean * mean;
         if (var < 0) var = 0;
@@ -192,28 +212,58 @@ static float compute_cv(int win)
     return valid ? total / valid : -1;
 }
 
+/* Bewegung einer Strecke; liefert false, wenn die Strecke keine Daten hat */
+static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, float thr)
+{
+    link_t *L = &s_link[li];
+    if (now - L->last_sample_us > 2000000LL) {        /* keine Pakete */
+        L->level_ema *= 0.8f;
+        L->motion_now = false;
+        L->presence_hist *= 0.98f;
+        return false;
+    }
+    int win = li == 0 ? cfg->sample_rate_hz : 25;      /* Partner sendet ~25/s */
+    if (win > WIN_MAX) win = WIN_MAX;
+    float cv = compute_cv(L, win);
+    if (cv <= 0) return false;
+
+    if (s_calib_active) { L->calib_sum += cv; L->calib_n++; }
+
+    if (L->floor <= 0) L->floor = cv;
+    else if (cv < L->floor) L->floor = L->floor * 0.8f + cv * 0.2f;
+    else L->floor *= 1.0005f;
+
+    float base = li == 0 ? cfg->baseline : cfg->baseline_partner;
+    float floor = base > 0 ? base : L->floor;
+    L->index = cv / floor;
+    float level = (L->index - 1.0f) / (thr - 1.0f) * 50.0f;
+    if (level < 0) level = 0;
+    if (level > 100) level = 100;
+    L->level_ema = L->level_ema * 0.5f + level * 0.5f;
+    L->motion_now = !s_calib_active && L->index > thr;
+    if (L->motion_now) L->last_motion_us = now;
+    float pres_thr = 1.0f + (thr - 1.0f) * 0.3f;
+    L->presence_hist = L->presence_hist * 0.98f + (L->index > pres_thr ? 0.02f : 0.0f);
+    return true;
+}
+
 static void update_motion(const ruview_config_t *cfg, int64_t now)
 {
-    int win = cfg->sample_rate_hz;               /* 1 s */
-    if (win > WIN_MAX) win = WIN_MAX;
-    float cv = compute_cv(win);
-    if (cv <= 0) return;
+    float thr = dsp_threshold(cfg->range_m, cfg->sensitivity);
+    bool have[NLINKS];
+    for (int i = 0; i < NLINKS; i++) have[i] = update_link_motion(i, cfg, now, thr);
 
-    /* Kalibrierung */
+    /* Kalibrierung abschliessen */
     if (s_calib_active) {
-        s_calib_sum += cv;
-        s_calib_n++;
         float prog = (float)(now - s_calib_t0) / s_calib_len_us;
         if (prog >= 1.0f) {
             s_calib_active = false;
-            if (s_calib_n > 0) {
-                ruview_config_t c;
-                config_get(&c);
-                c.baseline = (float)(s_calib_sum / s_calib_n) * 1.05f;
-                config_set(&c);
-                s_floor = c.baseline;
-                ESP_LOGI(TAG, "Kalibrierung fertig, Grundrauschen %.4f", c.baseline);
-            }
+            ruview_config_t c;
+            config_get(&c);
+            if (s_link[0].calib_n > 0) c.baseline = (float)(s_link[0].calib_sum / s_link[0].calib_n) * 1.05f;
+            if (s_link[1].calib_n > 0) c.baseline_partner = (float)(s_link[1].calib_sum / s_link[1].calib_n) * 1.05f;
+            config_set(&c);
+            ESP_LOGI(TAG, "Kalibrierung fertig: Router %.4f, Partner %.4f", c.baseline, c.baseline_partner);
             prog = 1.0f;
         }
         ruview_state_t *st = state_lock();
@@ -222,53 +272,50 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
         state_unlock();
     }
 
-    /* adaptives Grundrauschen (Minimum-Tracker mit langsamem Anstieg) */
-    if (s_floor <= 0) s_floor = cv;
-    else if (cv < s_floor) s_floor = s_floor * 0.8f + cv * 0.2f;
-    else s_floor *= 1.0005f;
-
-    float floor = cfg->baseline > 0 ? cfg->baseline : s_floor;
-    float index = cv / floor;
-    float thr = dsp_threshold(cfg->range_m, cfg->sensitivity);
-    float level = (index - 1.0f) / (thr - 1.0f) * 50.0f;
-    if (level < 0) level = 0;
-    if (level > 100) level = 100;
-    s_level_ema = s_level_ema * 0.5f + level * 0.5f;
-
-    s_motion_now = !s_calib_active && index > thr;
-    if (s_motion_now) s_last_motion_us = now;
+    /* Fusion */
+    bool any_now = false, presence = false;
+    float level = 0;
+    for (int i = 0; i < NLINKS; i++) {
+        if (!have[i] && s_link[i].level_ema < 1) continue;
+        if (s_link[i].motion_now) any_now = true;
+        if (s_link[i].level_ema > level) level = s_link[i].level_ema;
+        if (s_link[i].presence_hist > 0.25f) presence = true;
+    }
+    if (any_now) s_last_motion_us = now;
     bool was = s_motion_state;
     s_motion_state = (now - s_last_motion_us) < (int64_t)cfg->motion_hold_s * 1000000LL;
+    presence = presence || s_motion_state;
 
-    float pres_thr = 1.0f + (thr - 1.0f) * 0.3f;
-    s_presence_hist = s_presence_hist * 0.98f + (index > pres_thr ? 0.02f : 0.0f);
-    bool presence = s_motion_state || s_presence_hist > 0.25f;
-
+    link_t *L0 = &s_link[0];
     ruview_state_t *st = state_lock();
-    st->motion_index = index;
-    st->motion_level = s_level_ema;
+    st->motion_index = L0->index > s_link[1].index ? L0->index : s_link[1].index;
+    st->motion_level = level;
     st->motion = s_motion_state;
     st->presence = presence;
-    st->noise_floor = floor;
+    st->noise_floor = cfg->baseline > 0 ? cfg->baseline : L0->floor;
     st->last_motion_us = s_last_motion_us;
+    for (int i = 0; i < NLINKS; i++) {
+        st->link_level[i] = s_link[i].level_ema;
+        st->link_index[i] = s_link[i].index;
+        st->link_motion[i] = (now - s_link[i].last_motion_us) < (int64_t)cfg->motion_hold_s * 1000000LL;
+        st->link_rate[i] = s_link[i].rate;
+    }
     if (s_motion_state && !was) st->motion_events++;
-    /* Amplituden-Schnappschuss fuer die App */
-    int last = (s_win_pos - 1 + WIN_MAX) % WIN_MAX;
-    memcpy(st->amp, s_win[last], RUVIEW_MAX_SC);
-    st->amp_n = s_nsc;
+    int last = (L0->win_pos - 1 + WIN_MAX) % WIN_MAX;
+    memcpy(st->amp, L0->win[last], RUVIEW_MAX_SC);
+    st->amp_n = L0->nsc;
     state_unlock();
 
-    if (s_motion_state && !was) netmon_motion_event(s_level_ema);
+    if (s_motion_state && !was) netmon_motion_event(level);
     if (!s_motion_state && was) netmon_motion_clear();
 }
 
-static void detrend_window(int j)
+static void detrend_window(link_t *L, int j)
 {
-    /* chronologisch kopieren, linearen Trend entfernen, Hann-Fenster */
     float sx = 0, sxy = 0;
     const float n = VN, mx = (VN - 1) / 2.0f;
     for (int i = 0; i < VN; i++) {
-        s_x[i] = s_vbuf[j][(s_vpos + i) % VN];
+        s_x[i] = L->vbuf[j][(L->vpos + i) % VN];
         sx += s_x[i];
     }
     float my = sx / n;
@@ -298,93 +345,106 @@ static float conf_from_ratio(float r)
     return c < 0 ? 0 : (c > 1 ? 1 : c);
 }
 
+static void link_vitals(link_t *L, bool presence, int64_t now)
+{
+    L->br_bpm = L->br_conf = L->hr_bpm = L->hr_conf = 0;
+    if (L->vcnt < VN) { L->vstate = VITALS_COLLECTING; return; }
+    if (now - L->last_sample_us > 2000000LL) { L->vstate = VITALS_COLLECTING; return; }
+    if (s_motion_state || (now - s_last_motion_us) < 8000000LL) { L->vstate = VITALS_MOTION; return; }
+    L->vstate = presence ? VITALS_OK : VITALS_ABSENT;
+
+    memset(s_spec, 0, sizeof(s_spec));
+    for (int j = 0; j < VSC; j++) {
+        if (VSC_IDX[j] >= L->nsc) continue;
+        detrend_window(L, j);
+        float p[K_HR_HI + 2];
+        float tot = 0;
+        for (int k = K_LO - 1; k <= K_HR_HI + 1; k++) {
+            float re = 0, im = 0;
+            int idx = 0;
+            for (int i = 0; i < VN; i++) {
+                re += s_x[i] * s_cos[idx];
+                im -= s_x[i] * s_sin[idx];
+                idx += k;
+                if (idx >= VN) idx -= VN;
+            }
+            p[k] = re * re + im * im;
+            if (k >= K_LO && k <= K_HR_HI) tot += p[k];
+        }
+        if (tot <= 0) continue;
+        for (int k = K_LO - 1; k <= K_HR_HI + 1; k++) s_spec[k] += p[k] / tot;
+    }
+
+    int kb = K_LO;
+    float mean_b = 0;
+    for (int k = K_LO; k <= K_BR_HI; k++) {
+        mean_b += s_spec[k];
+        if (s_spec[k] > s_spec[kb]) kb = k;
+    }
+    mean_b /= (K_BR_HI - K_LO + 1);
+    if (mean_b > 0) {
+        L->br_conf = conf_from_ratio(s_spec[kb] / mean_b);
+        L->br_bpm = peak_interp(s_spec, kb) * VFS / VN * 60.0f;
+    }
+
+    int kh = -1;
+    float mean_h = 0;
+    int nh = 0;
+    for (int k = K_HR_LO; k <= K_HR_HI; k++) {
+        bool harm = false;
+        for (int m = 2; m <= 4; m++) if (abs(k - m * kb) <= 1) harm = true;
+        if (harm) continue;
+        mean_h += s_spec[k];
+        nh++;
+        if (kh < 0 || s_spec[k] > s_spec[kh]) kh = k;
+    }
+    if (nh > 0 && kh > 0 && mean_h > 0) {
+        mean_h /= nh;
+        L->hr_conf = conf_from_ratio(s_spec[kh] / mean_h) * 0.8f;
+        L->hr_bpm = peak_interp(s_spec, kh) * VFS / VN * 60.0f;
+    }
+    if (L->vstate == VITALS_ABSENT) { L->br_conf *= 0.3f; L->hr_conf *= 0.3f; }
+}
+
 static void update_vitals(const ruview_config_t *cfg, int64_t now)
 {
     ruview_state_t snap;
     state_copy(&snap);
 
-    vitals_state_t vs;
-    if (!cfg->vitals_enabled) vs = VITALS_OFF;
-    else if (s_vcnt < VN) vs = VITALS_COLLECTING;
-    else if (s_motion_state || (now - s_last_motion_us) < 8000000LL) vs = VITALS_MOTION;
-    else if (!snap.presence) vs = VITALS_ABSENT;
-    else vs = VITALS_OK;
-
-    float br_bpm = 0, br_conf = 0, hr_bpm = 0, hr_conf = 0;
-    if (vs == VITALS_OK || vs == VITALS_ABSENT) {
-        memset(s_spec, 0, sizeof(s_spec));
-        for (int j = 0; j < VSC; j++) {
-            if (VSC_IDX[j] >= s_nsc) continue;
-            detrend_window(j);
-            float p[K_HR_HI + 2];
-            float tot = 0;
-            for (int k = K_LO - 1; k <= K_HR_HI + 1; k++) {
-                float re = 0, im = 0;
-                int idx = 0;
-                for (int i = 0; i < VN; i++) {
-                    re += s_x[i] * s_cos[idx];
-                    im -= s_x[i] * s_sin[idx];
-                    idx += k;
-                    if (idx >= VN) idx -= VN;
-                }
-                p[k] = re * re + im * im;
-                if (k >= K_LO && k <= K_HR_HI) tot += p[k];
-            }
-            if (tot <= 0) continue;
-            for (int k = K_LO - 1; k <= K_HR_HI + 1; k++) s_spec[k] += p[k] / tot;
-        }
-
-        /* Atmung */
-        int kb = K_LO;
-        float mean_b = 0;
-        for (int k = K_LO; k <= K_BR_HI; k++) {
-            mean_b += s_spec[k];
-            if (s_spec[k] > s_spec[kb]) kb = k;
-        }
-        mean_b /= (K_BR_HI - K_LO + 1);
-        if (mean_b > 0) {
-            br_conf = conf_from_ratio(s_spec[kb] / mean_b);
-            br_bpm = peak_interp(s_spec, kb) * VFS / VN * 60.0f;
-        }
-
-        /* Herz: Oberwellen der Atmung ausblenden */
-        int kh = -1;
-        float mean_h = 0;
-        int nh = 0;
-        for (int k = K_HR_LO; k <= K_HR_HI; k++) {
-            bool harm = false;
-            for (int m = 2; m <= 4; m++) if (abs(k - m * kb) <= 1) harm = true;
-            if (harm) continue;
-            mean_h += s_spec[k];
-            nh++;
-            if (kh < 0 || s_spec[k] > s_spec[kh]) kh = k;
-        }
-        if (nh > 0 && kh > 0 && mean_h > 0) {
-            mean_h /= nh;
-            hr_conf = conf_from_ratio(s_spec[kh] / mean_h) * 0.8f;  /* experimentell */
-            hr_bpm = peak_interp(s_spec, kh) * VFS / VN * 60.0f;
-        }
-        if (vs == VITALS_ABSENT) { br_conf *= 0.3f; hr_conf *= 0.3f; }
+    if (!cfg->vitals_enabled) {
+        ruview_state_t *st = state_lock();
+        st->vitals_state = VITALS_OFF;
+        st->breath_conf = st->heart_conf = 0;
+        state_unlock();
+        return;
     }
+    for (int i = 0; i < NLINKS; i++) link_vitals(&s_link[i], snap.presence, now);
+
+    /* beste Strecke waehlen */
+    int best = 0;
+    if (s_link[1].vstate == VITALS_OK && s_link[1].br_conf > s_link[0].br_conf) best = 1;
+    link_t *B = &s_link[best];
 
     ruview_state_t *st = state_lock();
-    st->vitals_state = vs;
-    st->vitals_progress = (float)s_vcnt / VN;
-    if (vs == VITALS_OK) {
-        if (br_conf > 0.1f) {
-            st->breath_bpm = (st->breath_bpm > 0 && fabsf(st->breath_bpm - br_bpm) < 6)
-                             ? st->breath_bpm * 0.6f + br_bpm * 0.4f : br_bpm;
+    st->vitals_state = s_link[0].vstate;
+    if (B->vstate == VITALS_OK) st->vitals_state = VITALS_OK;
+    st->vitals_progress = (float)s_link[0].vcnt / VN;
+    for (int i = 0; i < NLINKS; i++) st->link_breath_conf[i] = s_link[i].br_conf;
+    if (B->vstate == VITALS_OK) {
+        if (B->br_conf > 0.1f) {
+            s_br_bpm = (s_br_bpm > 0 && fabsf(s_br_bpm - B->br_bpm) < 6) ? s_br_bpm * 0.6f + B->br_bpm * 0.4f : B->br_bpm;
         }
-        if (hr_conf > 0.1f) {
-            st->heart_bpm = (st->heart_bpm > 0 && fabsf(st->heart_bpm - hr_bpm) < 10)
-                            ? st->heart_bpm * 0.7f + hr_bpm * 0.3f : hr_bpm;
+        if (B->hr_conf > 0.1f) {
+            s_hr_bpm = (s_hr_bpm > 0 && fabsf(s_hr_bpm - B->hr_bpm) < 10) ? s_hr_bpm * 0.7f + B->hr_bpm * 0.3f : B->hr_bpm;
         }
-        st->breath_conf = br_conf;
-        st->heart_conf = hr_conf;
+        st->breath_bpm = s_br_bpm;
+        st->heart_bpm = s_hr_bpm;
+        st->breath_conf = B->br_conf;
+        st->heart_conf = B->hr_conf;
     } else {
         st->breath_conf = 0;
         st->heart_conf = 0;
-        if (vs != VITALS_MOTION) { st->breath_bpm = 0; st->heart_bpm = 0; }
+        if (st->vitals_state != VITALS_MOTION) { s_br_bpm = s_hr_bpm = 0; st->breath_bpm = st->heart_bpm = 0; }
     }
     state_unlock();
 }
@@ -405,30 +465,31 @@ static void dsp_task(void *arg)
             s_calib_active = true;
             s_calib_t0 = now;
             s_calib_len_us = (int64_t)s_calib_secs * 1000000LL;
-            s_calib_sum = 0;
-            s_calib_n = 0;
+            for (int i = 0; i < NLINKS; i++) { s_link[i].calib_sum = 0; s_link[i].calib_n = 0; }
             ruview_state_t *st = state_lock();
             st->calibrating = true;
             st->calib_progress = 0;
             state_unlock();
         }
-
-        if (now - t_motion >= 200000) {             /* 5 Hz */
+        if (now - t_motion >= 200000) {
             t_motion = now;
             config_get(&cfg);
             update_motion(&cfg, now);
         }
-        if (now - t_vitals >= 2000000) {            /* 0.5 Hz */
+        if (now - t_vitals >= 2000000) {
             t_vitals = now;
             config_get(&cfg);
             update_vitals(&cfg, now);
         }
         if (now - s_rate_t0 >= 1000000) {
-            float rate = s_rate_cnt * 1e6f / (now - s_rate_t0);
-            s_rate_cnt = 0;
+            float dt = (now - s_rate_t0) / 1e6f;
+            for (int i = 0; i < NLINKS; i++) {
+                s_link[i].rate = s_link[i].rate_cnt / dt;
+                s_link[i].rate_cnt = 0;
+            }
             s_rate_t0 = now;
             ruview_state_t *st = state_lock();
-            st->csi_rate_hz = rate;
+            st->csi_rate_hz = s_link[0].rate;
             state_unlock();
         }
     }
@@ -443,7 +504,12 @@ void dsp_start(void)
     }
     ruview_config_t cfg;
     config_get(&cfg);
-    if (cfg.baseline > 0) s_floor = cfg.baseline;
-    s_q = xQueueCreate(48, sizeof(csi_sample_t));
+    for (int i = 0; i < NLINKS; i++) {
+        s_link[i].floor = -1;
+        s_link[i].last_motion_us = -100000000LL;
+    }
+    if (cfg.baseline > 0) s_link[0].floor = cfg.baseline;
+    if (cfg.baseline_partner > 0) s_link[1].floor = cfg.baseline_partner;
+    s_q = xQueueCreate(64, sizeof(csi_sample_t));
     xTaskCreate(dsp_task, "dsp", 6144, NULL, 4, NULL);
 }

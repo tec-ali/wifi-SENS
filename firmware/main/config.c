@@ -62,6 +62,7 @@ static void clamp_cfg(ruview_config_t *c)
     c->tx_power_dbm      = clampi(c->tx_power_dbm, 2, 20);
     c->motion_hold_s     = clampi(c->motion_hold_s, 1, 600);
     c->baseline          = clampf(c->baseline, 0.0f, 1.0f);
+    c->baseline_partner  = clampf(c->baseline_partner, 0.0f, 1.0f);
     c->led_brightness    = clampi(c->led_brightness, 1, 100);
     c->notify_cooldown_s = clampi(c->notify_cooldown_s, 5, 3600);
     c->ina219_sda        = clampi(c->ina219_sda, 0, 30);

@@ -9,11 +9,14 @@
 #include "lwip/ip_addr.h"
 #include "config.h"
 #include "dsp.h"
+#include "partner.h"
 
 #define TAG "csi"
 
 static esp_ping_handle_t s_ping;
 static uint8_t s_bssid[6];
+static uint8_t s_partner[6];
+static volatile bool s_partner_on;
 static uint32_t s_gw;
 static volatile bool s_running;
 static uint32_t s_ok, s_timeout;
@@ -41,9 +44,13 @@ static uint8_t isqrt16(uint32_t v)
 static void csi_cb(void *ctx, wifi_csi_info_t *info)
 {
     if (!s_running || !info || !info->buf || info->len < 8) return;
-    if (memcmp(info->mac, s_bssid, 6) != 0) return;   /* nur Pakete vom Router */
+    uint8_t link;
+    if (memcmp(info->mac, s_bssid, 6) == 0) link = 0;                       /* Router     */
+    else if (s_partner_on && memcmp(info->mac, s_partner, 6) == 0) link = 1; /* Partner-ESP */
+    else return;
 
     csi_sample_t s;
+    s.link = link;
     s.ts_us = esp_timer_get_time();
     s.len = info->len;
     s.rssi = info->rx_ctrl.rssi;
@@ -155,6 +162,7 @@ void csi_start(uint32_t gw_addr)
     config_get(&cfg);
     s_running = true;
     start_ping(cfg.sample_rate_hz);
+    partner_start();
     ESP_LOGI(TAG, "CSI aktiv, %d Hz", cfg.sample_rate_hz);
     unlock();
 }
@@ -164,6 +172,7 @@ void csi_stop(void)
     lock();
     if (s_running) {
         s_running = false;
+        partner_stop();
         stop_ping();
         esp_wifi_set_csi(false);
     }
@@ -181,3 +190,14 @@ void csi_set_rate(uint16_t hz)
 }
 
 bool csi_running(void) { return s_running; }
+
+void csi_set_partner(const uint8_t *mac)
+{
+    static const uint8_t zero[6] = { 0 };
+    if (mac && memcmp(mac, zero, 6) != 0) {
+        memcpy(s_partner, mac, 6);
+        s_partner_on = true;
+    } else {
+        s_partner_on = false;
+    }
+}

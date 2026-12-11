@@ -112,6 +112,23 @@ App → *Setup-Hotspot (192.168.4.1) einrichten* oder im Browser `http://192.168
   ihn von dort. Oben steht dann „Fernzugriff · Stand: vor X Min“.
 - Steuern (LED, Kalibrieren, Einstellungen) geht nur im Heimnetz.
 
+## 3D-Ansicht & Sensoren koppeln (ab 1.3)
+
+- **3D-Live-Ansicht** (Übersicht → Karte *3D-Live-Ansicht* oder Menü ☰): Der Raum wird in 3D gezeigt und lässt sich
+  mit den Fingern drehen und zoomen. Die Figur wird aus echten Messwerten gesteuert:
+  - Sie leuchtet, wenn jemand anwesend ist, sonst erscheint sie als „Geist“.
+  - Sie geht, wenn Bewegung erkannt wird.
+  - Ihre Farbe zeigt die Bewegungsstärke.
+  - Ihr Brustkorb hebt sich im gemessenen Atemrhythmus.
+
+  Ein ESP32 kann **keine echte Körperhaltung** erkennen. Die Figur ist deshalb eine Darstellung.
+- **Sensoren koppeln** (Menü → *Sensoren koppeln*): Zwei Sensoren senden sich über ESP-NOW etwa 25 Pakete pro Sekunde.
+  Jeder Sensor misst daran zusätzlich die CSI-Strecke zum anderen Sensor. Bewegung zählt, wenn eine der beiden
+  Strecken anschlägt; für die Vitalwerte wird die bessere Strecke genommen.
+  - Am genauesten ist es, wenn beide Sensoren **im selben Raum an gegenüberliegenden Seiten** stehen.
+  - Beide müssen im selben 2,4-GHz-WLAN sein, also auf demselben Kanal funken.
+  - Nach dem Koppeln den leeren Raum kalibrieren.
+
 ## Benachrichtigungen bei geschlossener App
 
 iOS beendet Hintergrundverbindungen nach kurzer Zeit, und echte Push-Mitteilungen bräuchten einen

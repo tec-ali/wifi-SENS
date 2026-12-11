@@ -29,6 +29,9 @@
 #include "power.h"
 #include "led.h"
 #include "netmon.h"
+#include "partner.h"
+#include "esp_mac.h"
+#include <stdio.h>
 
 #define TAG "web"
 
@@ -150,6 +153,10 @@ static cJSON *config_json(const ruview_config_t *c)
     cJSON_AddNumberToObject(j, "supply_voltage", c->supply_voltage);
     cJSON_AddBoolToObject(j, "remote_enabled", c->remote_enabled);
     cJSON_AddNumberToObject(j, "remote_interval_s", c->remote_interval_s);
+    char pm[18] = "";
+    static const uint8_t zero[6] = { 0 };
+    if (memcmp(c->partner_mac, zero, 6) != 0) snprintf(pm, sizeof(pm), MACSTR, MAC2STR(c->partner_mac));
+    cJSON_AddStringToObject(j, "partner_mac", pm);
     cJSON_AddNumberToObject(j, "threshold_index", dsp_threshold(c->range_m, c->sensitivity));
     return j;
 }
@@ -195,6 +202,25 @@ static cJSON *live_json(void)
     cJSON_AddNumberToObject(p, "ma", (int)(s.current_ma * 10) / 10.0);
     cJSON_AddNumberToObject(p, "mw", (int)(s.power_mw));
     cJSON_AddNumberToObject(p, "mwh", (int)(s.energy_mwh * 100) / 100.0);
+
+    cJSON *lk = cJSON_AddArrayToObject(j, "links");
+    for (int i = 0; i < 2; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddNumberToObject(o, "level", (int)(s.link_level[i] * 10) / 10.0);
+        cJSON_AddNumberToObject(o, "index", (int)(s.link_index[i] * 100) / 100.0);
+        cJSON_AddBoolToObject(o, "motion", s.link_motion[i]);
+        cJSON_AddNumberToObject(o, "rate", (int)(s.link_rate[i] * 10) / 10.0);
+        cJSON_AddNumberToObject(o, "breath_conf", (int)(s.link_breath_conf[i] * 100) / 100.0);
+        cJSON_AddItemToArray(lk, o);
+    }
+    cJSON *pa = cJSON_AddObjectToObject(j, "partner");
+    cJSON_AddBoolToObject(pa, "configured", s.partner_configured);
+    cJSON_AddBoolToObject(pa, "seen", s.partner_seen);
+    cJSON_AddStringToObject(pa, "name", s.partner_name);
+    cJSON_AddNumberToObject(pa, "rssi", s.partner_rssi);
+    cJSON_AddNumberToObject(pa, "their_level", (int)s.partner_their_level);
+    cJSON_AddBoolToObject(pa, "their_motion", s.partner_their_motion);
+    cJSON_AddBoolToObject(pa, "their_presence", s.partner_their_presence);
 
     cJSON *cal = cJSON_AddObjectToObject(j, "calib");
     cJSON_AddBoolToObject(cal, "active", s.calibrating);
@@ -300,6 +326,15 @@ static esp_err_t h_config_post(httpd_req_t *req)
     SET_NUM("supply_voltage", supply_voltage);
     SET_BOOL("remote_enabled", remote_enabled);
     SET_NUM("remote_interval_s", remote_interval_s);
+    cJSON *pmj = cJSON_GetObjectItem(in, "partner_mac");
+    if (cJSON_IsString(pmj)) {
+        unsigned m[6];
+        if (sscanf(pmj->valuestring, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) == 6) {
+            for (int i = 0; i < 6; i++) c.partner_mac[i] = (uint8_t)m[i];
+        } else {
+            memset(c.partner_mac, 0, 6);
+        }
+    }
     cJSON_Delete(in);
 
     config_set(&c);
@@ -308,6 +343,7 @@ static esp_err_t h_config_post(httpd_req_t *req)
     if (c.tx_power_dbm != old.tx_power_dbm) wifi_mgr_apply_tx_power(c.tx_power_dbm);
     if (c.ina219_enabled != old.ina219_enabled || c.ina219_sda != old.ina219_sda ||
         c.ina219_scl != old.ina219_scl) power_reconfigure();
+    if (memcmp(c.partner_mac, old.partner_mac, 6) != 0) partner_reconfigure();
     if (strcmp(c.ntfy_topic, old.ntfy_topic) || strcmp(c.device_name, old.device_name) ||
         c.remote_enabled != old.remote_enabled) netmon_status_now();
     return send_json(req, config_json(&c));

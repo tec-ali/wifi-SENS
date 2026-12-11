@@ -14,6 +14,27 @@ struct LiveData: Decodable, Equatable {
     var csi: CSIInfo
     var power: PowerInfo
     var calib: CalibInfo
+    var links: [LinkInfo]?
+    var partner: PartnerInfo?
+
+    /// Messstrecke (0 = Router, 1 = Partner-Sensor)
+    struct LinkInfo: Decodable, Equatable {
+        var level: Double
+        var index: Double
+        var motion: Bool
+        var rate: Double
+        var breathConf: Double
+    }
+
+    struct PartnerInfo: Decodable, Equatable {
+        var configured: Bool
+        var seen: Bool
+        var name: String
+        var rssi: Int
+        var theirLevel: Double
+        var theirMotion: Bool
+        var theirPresence: Bool
+    }
 
     struct Vitals: Decodable, Equatable {
         var state: String
@@ -132,6 +153,7 @@ struct DeviceConfig: Codable, Equatable {
     var supplyVoltage: Double
     var remoteEnabled: Bool?
     var remoteIntervalS: Int?
+    var partnerMac: String?
     var thresholdIndex: Double?
 }
 

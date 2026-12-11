@@ -4,11 +4,12 @@ import Charts
 // MARK: - Anordnung der Karten
 
 enum DashCard: String, CaseIterable, Identifiable {
-    case house, motion, vitals, activity, power, signal
+    case house, scene, motion, vitals, activity, power, signal
     var id: String { rawValue }
     var title: String {
         switch self {
         case .house: return "Alle Sensoren"
+        case .scene: return "3D-Live-Ansicht"
         case .motion: return "Bewegung"
         case .vitals: return "Herzschlag & Atmung"
         case .activity: return "Aktivität (Verlauf)"
@@ -19,6 +20,7 @@ enum DashCard: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .house: return "house.fill"
+        case .scene: return "cube.transparent"
         case .motion: return "figure.walk.motion"
         case .vitals: return "heart.fill"
         case .activity: return "chart.xyaxis.line"
@@ -35,7 +37,9 @@ final class DashLayout: ObservableObject {
     var order: [DashCard] {
         get {
             var list = orderRaw.split(separator: ",").compactMap { DashCard(rawValue: String($0)) }
-            for c in DashCard.allCases where !list.contains(c) { list.append(c) }
+            for c in DashCard.allCases where !list.contains(c) {
+                if c == .scene { list.insert(c, at: min(1, list.count)) } else { list.append(c) }
+            }
             return list
         }
         set { objectWillChange.send(); orderRaw = newValue.map(\.rawValue).joined(separator: ",") }
@@ -60,6 +64,8 @@ struct DashboardView: View {
     @StateObject private var layout = DashLayout()
     @State private var showArrange = false
     @State private var showSensors = false
+    @State private var showPairing = false
+    @State private var show3D = false
     @State private var appeared = false
 
     var body: some View {
@@ -96,6 +102,8 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $showArrange) { ArrangeView(layout: layout) }
         .sheet(isPresented: $showSensors) { NavigationStack { SensorsView() } }
+        .sheet(isPresented: $showPairing) { NavigationStack { PairingView() } }
+        .fullScreenCover(isPresented: $show3D) { Scene3DScreen().environmentObject(client) }
         .onAppear { appeared = true }
     }
 
@@ -109,7 +117,9 @@ struct DashboardView: View {
                 }
             }
             Section {
+                Button { show3D = true } label: { Label("3D-Live-Ansicht", systemImage: "cube.transparent") }
                 Button { showSensors = true } label: { Label("Sensoren & Fernzugriff", systemImage: "globe") }
+                Button { showPairing = true } label: { Label("Sensoren koppeln", systemImage: "link") }
                 Button { showArrange = true } label: { Label("Übersicht anordnen", systemImage: "square.grid.2x2") }
             }
             Section {
@@ -133,6 +143,7 @@ struct DashboardView: View {
     @ViewBuilder private func cardView(_ c: DashCard) -> some View {
         switch c {
         case .house: if store.clients.count > 1 { HouseCard() }
+        case .scene: Scene3DCard()
         case .motion: MotionStatusCard()
         case .vitals: VitalsCard()
         case .activity: ActivityCard()
