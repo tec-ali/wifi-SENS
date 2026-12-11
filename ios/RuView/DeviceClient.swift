@@ -301,6 +301,19 @@ final class DeviceClient: ObservableObject, Identifiable {
         do {
             let c: DeviceConfig = try await request("api/config")
             config = c
+            // A full flash (merged .bin) erases the sensor's settings. If the sensor
+            // lost its ntfy topic but the app still knows it, write it back so push
+            // notifications and remote access keep working without any user action.
+            if c.ntfyTopic.isEmpty && !device.ntfyTopic.isEmpty {
+                let fields: [String: Any] = ["ntfy_topic": device.ntfyTopic,
+                                             "ntfy_server": device.ntfyServer,
+                                             "remote_enabled": true]
+                if await patchConfig(fields) {
+                    toast = L("Push & remote access restored")
+                    if let l = config?.lang, l != Lang.sensorCode { await syncLanguage() }
+                    return
+                }
+            }
             learn(from: c)
             if let l = c.lang, l != Lang.sensorCode { await syncLanguage() }
         } catch { }

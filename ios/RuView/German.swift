@@ -252,6 +252,7 @@ enum German {
         "Set up via setup hotspot (192.168.4.1)": "Über Setup-Hotspot (192.168.4.1) einrichten",
         "Settings": "Einstellungen",
         "Settings saved": "Einstellungen gespeichert",
+        "Push & remote access restored": "Push & Fernzugriff wiederhergestellt",
         "Setup": "Einrichtung",
         "Setup hotspot": "Setup-Hotspot",
         "Setup mode": "Setup-Modus",
