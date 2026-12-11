@@ -180,3 +180,7 @@ Die Bewegungs- und Atemerkennung per WLAN-CSI funktioniert mit einem einzelnen E
 Die **Herzfrequenz** aus WLAN-Amplituden ist **experimentell**: Sie gelingt nur bei ruhiger Person
 nahe am Sensor, und die App zeigt sie nur bei ausreichender Signalsicherheit an.
 **Das ist kein Medizinprodukt.**
+
+## Credits
+
+Entwickelt von **[tec-ali](https://github.com/tec-ali)**.

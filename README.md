@@ -185,3 +185,7 @@ Motion and breathing detection via WiFi CSI works well with a single ESP32.
 **Heart rate** from WiFi amplitudes is **experimental**: it only works with a person sitting still
 close to the sensor, and the app only shows it when the signal confidence is high enough.
 **This is not a medical device.**
+
+## Credits
+
+Created by **[tec-ali](https://github.com/tec-ali)**.

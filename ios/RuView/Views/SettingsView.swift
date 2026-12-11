@@ -127,6 +127,9 @@ struct SettingsView: View {
                 NavigationLink { HelpView() } label: { Label(L("Guide & tips"), systemImage: "questionmark.circle") }
                 KeyValueRow(key: L("App version"), value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
             }
+            Section(L("Credits")) {
+                CreditsView()
+            }
         }
         .navigationTitle(L("Settings"))
         .sensorToolbar()
@@ -145,5 +148,29 @@ struct SettingsView: View {
 
     private func intBinding(_ kp: WritableKeyPath<DeviceConfig, Int>) -> Binding<Double> {
         Binding(get: { Double(draft![keyPath: kp]) }, set: { draft![keyPath: kp] = Int($0) })
+    }
+}
+
+/// Author credits
+struct CreditsView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: "person.crop.circle.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Made by")).font(.caption).foregroundStyle(.secondary)
+                    Text("tec-ali").font(.title3.weight(.bold))
+                }
+            }
+            Text(L("Idea, development and design of the RuView app and the ESP32-C6 firmware."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+        Link(destination: URL(string: "https://github.com/tec-ali")!) {
+            Label("github.com/tec-ali", systemImage: "link")
+        }
+        Text("© 2026 tec-ali").font(.caption2).foregroundStyle(.secondary)
     }
 }

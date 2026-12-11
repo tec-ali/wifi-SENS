@@ -46,3 +46,6 @@ Heart rate (experimental) and breaths per minute · adjustable range and sensiti
 motion view with history, CSI waterfall and event list · "Motion detected" notifications ·
 push while the app is closed via ntfy · LED control, calibration, restart · network and
 internet info · power consumption (estimated or measured with an INA219)
+
+---
+Created by **[tec-ali](https://github.com/tec-ali)**
