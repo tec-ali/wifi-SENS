@@ -54,6 +54,7 @@ enum German {
         "Calibrate empty room (20 s)": "Leeren Raum kalibrieren (20 s)",
         "Calibrated": "Kalibriert",
         "Credits": "Credits",
+        "© 2026 tec-ali · MIT License": "© 2026 tec-ali · MIT-Lizenz",
         "Made by": "Entwickelt von",
         "Idea, development and design of the RuView app and the ESP32-C6 firmware.": "Idee, Entwicklung und Design der RuView-App und der ESP32-C6-Firmware.",
         "Calibrating – please leave the room": "Kalibrierung läuft – bitte Raum verlassen",

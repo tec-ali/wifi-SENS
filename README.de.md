@@ -185,3 +185,7 @@ nahe am Sensor, und die App zeigt sie nur bei ausreichender Signalsicherheit an.
 ## Credits
 
 Entwickelt von **[tec-ali](https://github.com/tec-ali)** · [tecali.de](https://tecali.de)
+
+## Lizenz
+
+[MIT](LICENSE) © 2026 tec-ali – du darfst den Code frei nutzen, ändern und weitergeben, solange der Copyright-Hinweis erhalten bleibt.
