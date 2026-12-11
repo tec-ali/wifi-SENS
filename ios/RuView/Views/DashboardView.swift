@@ -1,20 +1,20 @@
 import SwiftUI
 import Charts
 
-// MARK: - Anordnung der Karten
+// MARK: - Card layout
 
 enum DashCard: String, CaseIterable, Identifiable {
     case house, scene, motion, vitals, activity, power, signal
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .house: return "Alle Sensoren"
-        case .scene: return "3D-Live-Ansicht"
-        case .motion: return "Bewegung"
-        case .vitals: return "Herzschlag & Atmung"
-        case .activity: return "Aktivität (Verlauf)"
-        case .power: return "Stromverbrauch"
-        case .signal: return "Funksignal"
+        case .house: return L("All sensors")
+        case .scene: return L("3D live view")
+        case .motion: return L("Motion")
+        case .vitals: return L("Heart rate & breathing")
+        case .activity: return L("Activity (history)")
+        case .power: return L("Power consumption")
+        case .signal: return L("Radio signal")
         }
     }
     var icon: String {
@@ -56,7 +56,7 @@ final class DashLayout: ObservableObject {
     }
 }
 
-// MARK: - Übersicht
+// MARK: - Overview
 
 struct DashboardView: View {
     @EnvironmentObject var client: DeviceClient
@@ -81,7 +81,7 @@ struct DashboardView: View {
                             .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(Double(i) * 0.06), value: appeared)
                     }
                     Button { showArrange = true } label: {
-                        Label("Übersicht anordnen", systemImage: "square.grid.2x2")
+                        Label(L("Arrange overview"), systemImage: "square.grid.2x2")
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(.ultraThinMaterial, in: Capsule())
@@ -117,20 +117,20 @@ struct DashboardView: View {
                 }
             }
             Section {
-                Button { show3D = true } label: { Label("3D-Live-Ansicht", systemImage: "cube.transparent") }
-                Button { showSensors = true } label: { Label("Sensoren & Fernzugriff", systemImage: "globe") }
-                Button { showPairing = true } label: { Label("Sensoren koppeln", systemImage: "link") }
-                Button { showArrange = true } label: { Label("Übersicht anordnen", systemImage: "square.grid.2x2") }
+                Button { show3D = true } label: { Label(L("3D live view"), systemImage: "cube.transparent") }
+                Button { showSensors = true } label: { Label(L("Sensors & remote access"), systemImage: "globe") }
+                Button { showPairing = true } label: { Label(L("Pair sensors"), systemImage: "link") }
+                Button { showArrange = true } label: { Label(L("Arrange overview"), systemImage: "square.grid.2x2") }
             }
             Section {
                 Button { Task { await client.command("identify", seconds: 5) } } label: {
-                    Label("Sensor finden (LED)", systemImage: "light.beacon.max")
+                    Label(L("Find sensor (LED)"), systemImage: "light.beacon.max")
                 }
                 Button { Task { await client.command("calibrate", seconds: 15) } } label: {
-                    Label("Kalibrieren", systemImage: "scope")
+                    Label(L("Calibrate"), systemImage: "scope")
                 }
                 Button { NotificationManager.shared.sendTest() } label: {
-                    Label("Test-Benachrichtigung", systemImage: "bell.badge")
+                    Label(L("Test notification"), systemImage: "bell.badge")
                 }
             }
         } label: {
@@ -153,7 +153,7 @@ struct DashboardView: View {
     }
 }
 
-/// Hinweis: lokal / Fernzugriff / offline
+/// Banner: local / remote / offline
 struct ModeBanner: View {
     @EnvironmentObject var client: DeviceClient
 
@@ -162,13 +162,13 @@ struct ModeBanner: View {
         case .local:
             EmptyView()
         case .remote:
-            banner("globe", .cyan, "Fernzugriff", client.remoteUpdated.map { "Stand: \(relativeText($0))" } ?? "")
+            banner("globe", .cyan, L("Remote access"), client.remoteUpdated.map { L("Updated %@", relativeText($0)) } ?? "")
         case .offline:
             if client.remoteConfigured {
-                banner("wifi.slash", .orange, "Keine Verbindung", client.remoteError ?? "Warte auf Daten vom Sensor …")
+                banner("wifi.slash", .orange, L("No connection"), client.remoteError ?? L("Waiting for data from the sensor …"))
             } else {
-                banner("wifi.slash", .orange, "Nicht im Heimnetz",
-                       "Richte unter Menü → Sensoren & Fernzugriff den Fernzugriff ein, um auch unterwegs zu sehen.")
+                banner("wifi.slash", .orange, L("Not on home network"),
+                       L("Set up remote access under Menu → Sensors & remote access to see your sensors while away."))
             }
         }
     }
@@ -189,14 +189,14 @@ struct ModeBanner: View {
     }
 }
 
-// MARK: - Haus: alle Sensoren
+// MARK: - House: all sensors
 
 struct HouseCard: View {
     @EnvironmentObject var store: DeviceStore
     @EnvironmentObject var client: DeviceClient
 
     var body: some View {
-        GlassCard(title: "Zuhause", systemImage: "house.fill", tint: .white) {
+        GlassCard(title: L("Home"), systemImage: "house.fill", tint: .white) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(store.clients) { c in
                     SensorTile(client: c, selected: c.id == client.id)
@@ -229,11 +229,11 @@ struct SensorTile: View {
                 ModeIcon(client: client)
             }
             Text(client.deviceName).font(.headline).lineLimit(1)
-            Text(client.mode == .offline ? "Offline" : (motion ? "Bewegung!" : (presence ? "Anwesend" : "Ruhig")))
+            Text(client.mode == .offline ? "Offline" : (motion ? L("Motion!") : (presence ? L("Present") : L("Quiet"))))
                 .font(.caption.weight(.semibold)).foregroundStyle(tint)
                 .contentTransition(.opacity)
             if let e = client.events.first {
-                Text("Zuletzt \(relativeText(e.date))").font(.caption2).foregroundStyle(.secondary)
+                Text(L("Last %@", relativeText(e.date))).font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(12)
@@ -247,7 +247,7 @@ struct SensorTile: View {
     }
 }
 
-// MARK: - Karten
+// MARK: - Cards
 
 struct MotionStatusCard: View {
     @EnvironmentObject var client: DeviceClient
@@ -270,20 +270,20 @@ struct MotionStatusCard: View {
                 }
                 .frame(width: 96, height: 96)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(motion ? "Bewegung erkannt" : (presence ? "Person anwesend" : "Keine Bewegung"))
+                    Text(motion ? L("Motion detected") : (presence ? L("Person present") : L("No motion")))
                         .font(.title3.weight(.bold))
                         .contentTransition(.opacity)
                     HStack(spacing: 4) {
-                        Text("Stärke")
+                        Text(L("Level"))
                         Text("\(Int(l?.level ?? 0))")
                             .contentTransition(.numericText(value: l?.level ?? 0))
                         Text("%")
                     }
                     .font(.subheadline).foregroundStyle(.secondary)
-                    Text("\(l?.events ?? 0) Ereignisse heute")
+                    Text(L("%@ events today", "\(l?.events ?? 0)"))
                         .font(.caption).foregroundStyle(.secondary)
                     if let e = client.events.first {
-                        Text("Letzte Bewegung \(relativeText(e.date))")
+                        Text(L("Last motion %@", relativeText(e.date)))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -312,7 +312,7 @@ struct LevelBar: View {
             }
             .frame(height: 10)
             HStack {
-                Text("ruhig"); Spacer(); Text("Schwelle"); Spacer(); Text("stark")
+                Text(L("quiet")); Spacer(); Text(L("Threshold")); Spacer(); Text(L("strong"))
             }
             .font(.caption2).foregroundStyle(.secondary)
         }
@@ -326,13 +326,13 @@ struct VitalsCard: View {
         let v = client.live?.vitals
         let hrOK = (v?.heartConf ?? 0) > 0.1 && (v?.heartBpm ?? 0) > 0
         let brOK = (v?.breathConf ?? 0) > 0.1 && (v?.breathBpm ?? 0) > 0
-        GlassCard(title: "Vitalwerte", systemImage: "waveform.path.ecg", tint: .pink) {
+        GlassCard(title: L("Vitals"), systemImage: "waveform.path.ecg", tint: .pink) {
             HStack(alignment: .top, spacing: 12) {
                 vital(icon: AnyView(BeatingHeart(bpm: v?.heartBpm ?? 60, active: hrOK, size: 30)),
-                      value: hrOK ? v!.heartBpm : nil, label: "Herzschlag", conf: v?.heartConf ?? 0,
-                      history: client.heartHistory, tint: .red, note: "experimentell")
+                      value: hrOK ? v!.heartBpm : nil, label: L("Heart rate"), conf: v?.heartConf ?? 0,
+                      history: client.heartHistory, tint: .red, note: L("experimental"))
                 vital(icon: AnyView(BreathingCircle(bpm: v?.breathBpm ?? 12, active: brOK, size: 40)),
-                      value: brOK ? v!.breathBpm : nil, label: "Atmung", conf: v?.breathConf ?? 0,
+                      value: brOK ? v!.breathBpm : nil, label: L("Breathing"), conf: v?.breathConf ?? 0,
                       history: client.breathHistory, tint: .cyan, note: nil)
             }
             if let v {
@@ -365,7 +365,7 @@ struct VitalsCard: View {
             Text(note ?? " ").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
             ConfidenceBar(value: conf)
             Chart(history.suffix(120)) { p in
-                LineMark(x: .value("Zeit", p.date), y: .value(label, p.value))
+                LineMark(x: .value(L("Time"), p.date), y: .value(label, p.value))
                     .interpolationMethod(.catmullRom)
                     .foregroundStyle(tint.gradient)
             }
@@ -384,17 +384,17 @@ struct ActivityCard: View {
     @EnvironmentObject var client: DeviceClient
 
     var body: some View {
-        GlassCard(title: "Aktivität – letzte 10 Minuten", systemImage: "chart.xyaxis.line", tint: .orange) {
+        GlassCard(title: L("Activity – last 10 minutes"), systemImage: "chart.xyaxis.line", tint: .orange) {
             Chart {
                 ForEach(client.motionHistory) { p in
-                    AreaMark(x: .value("Zeit", p.date), y: .value("Stärke", p.value))
+                    AreaMark(x: .value(L("Time"), p.date), y: .value(L("Level"), p.value))
                         .foregroundStyle(LinearGradient(colors: [.orange.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
                         .interpolationMethod(.monotone)
-                    LineMark(x: .value("Zeit", p.date), y: .value("Stärke", p.value))
+                    LineMark(x: .value(L("Time"), p.date), y: .value(L("Level"), p.value))
                         .foregroundStyle(.orange)
                         .interpolationMethod(.monotone)
                 }
-                RuleMark(y: .value("Schwelle", 50))
+                RuleMark(y: .value(L("Threshold"), 50))
                     .foregroundStyle(.red.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
@@ -410,17 +410,17 @@ struct PowerCard: View {
 
     var body: some View {
         let p = client.live?.power
-        GlassCard(title: "Stromverbrauch", systemImage: "bolt.fill", tint: .yellow) {
+        GlassCard(title: L("Power consumption"), systemImage: "bolt.fill", tint: .yellow) {
             HStack {
-                stat(powerText(p?.mw ?? 0), "Leistung", p?.mw ?? 0)
+                stat(powerText(p?.mw ?? 0), L("Power"), p?.mw ?? 0)
                 Spacer()
-                stat(String(format: "%.0f mA", p?.ma ?? 0), "Strom", p?.ma ?? 0)
+                stat(String(format: "%.0f mA", p?.ma ?? 0), L("Current"), p?.ma ?? 0)
                 Spacer()
-                stat(energyText(p?.mwh ?? 0), "Energie", p?.mwh ?? 0)
+                stat(energyText(p?.mwh ?? 0), L("Energy"), p?.mwh ?? 0)
                 Spacer()
-                stat(energyText((p?.mw ?? 0) * 24), "pro Tag", p?.mw ?? 0)
+                stat(energyText((p?.mw ?? 0) * 24), L("per day"), p?.mw ?? 0)
             }
-            Text((p?.measured ?? false) ? "Gemessen mit INA219" : "Geschätzt (ohne Strommesser)")
+            Text((p?.measured ?? false) ? L("Measured with INA219") : L("Estimated (no power meter)"))
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -440,15 +440,15 @@ struct SignalCard: View {
 
     var body: some View {
         let c = client.live?.csi
-        GlassCard(title: "Funksignal", systemImage: "antenna.radiowaves.left.and.right", tint: .blue) {
-            KeyValueRow(key: "Signalstärke", value: c.map { rssiText($0.rssi) } ?? "–")
-            KeyValueRow(key: "CSI-Abtastrate", value: client.mode == .local ? (c.map { String(format: "%.0f Hz", $0.rate) } ?? "–") : "nur im Heimnetz")
-            KeyValueRow(key: "Laufzeit", value: client.live.map { formatDuration($0.up) } ?? "–")
+        GlassCard(title: L("Radio signal"), systemImage: "antenna.radiowaves.left.and.right", tint: .blue) {
+            KeyValueRow(key: L("Signal strength"), value: c.map { rssiText($0.rssi) } ?? "–")
+            KeyValueRow(key: L("CSI sample rate"), value: client.mode == .local ? (c.map { String(format: "%.0f Hz", $0.rate) } ?? "–") : L("home network only"))
+            KeyValueRow(key: L("Uptime"), value: client.live.map { formatDuration($0.up) } ?? "–")
         }
     }
 }
 
-// MARK: - Anordnen
+// MARK: - Arrange
 
 struct ArrangeView: View {
     @ObservedObject var layout: DashLayout
@@ -481,19 +481,19 @@ struct ArrangeView: View {
                         withAnimation { layout.order = o }
                     }
                 } header: {
-                    Text("Karten")
+                    Text(L("Cards"))
                 } footer: {
-                    Text("Ziehe die Karten an den Griffen, um die Reihenfolge zu ändern. Mit dem Schalter blendest du eine Karte ein oder aus.")
+                    Text(L("Drag the cards by their handles to change the order. Use the switch to show or hide a card."))
                 }
                 Section {
-                    Button("Standard wiederherstellen") { withAnimation { layout.reset() } }
+                    Button(L("Restore default")) { withAnimation { layout.reset() } }
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle("Übersicht anordnen")
+            .navigationTitle(L("Arrange overview"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

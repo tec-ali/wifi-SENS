@@ -1,6 +1,6 @@
 /*
- * RuView C6 - WLAN-Sensing-Firmware fuer ESP32-C6
- * Bewegung, Anwesenheit, Atem- und Herzfrequenz (experimentell) aus WLAN-CSI.
+ * RuView C6 - WiFi sensing firmware for the ESP32-C6
+ * Motion, presence, breathing and heart rate (experimental) from WiFi CSI.
  */
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -27,7 +27,7 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(err);
 
-    ESP_LOGI(TAG, "RuView C6 v%s startet", RUVIEW_FW_VERSION);
+    ESP_LOGI(TAG, "RuView C6 v%s starting", RUVIEW_FW_VERSION);
     config_init();
     state_init();
     led_init();

@@ -21,8 +21,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         lastSent[deviceName] = Date()
 
         let content = UNMutableNotificationContent()
-        content.title = "Bewegung erkannt – \(deviceName)"
-        content.body = "Jemand bewegt sich (Stärke \(Int(level)) %)."
+        content.title = L("Motion detected – %@", deviceName)
+        content.body = L("Someone is moving (level %@ %%).", "\(Int(level))")
         content.sound = (d.object(forKey: "notifySound") == nil || d.bool(forKey: "notifySound")) ? .default : nil
         content.interruptionLevel = .timeSensitive
         let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
@@ -31,13 +31,13 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     func sendTest() {
         let content = UNMutableNotificationContent()
-        content.title = "Bewegung erkannt"
-        content.body = "Test: So sieht eine RuView-Benachrichtigung aus."
+        content.title = L("Motion detected")
+        content.body = L("Test: this is what a RuView notification looks like.")
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
-    // Auch im Vordergrund als Banner anzeigen
+    // show as a banner in the foreground too
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound, .list])

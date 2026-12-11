@@ -2,11 +2,11 @@
 #include <stdbool.h>
 
 void netmon_start(void);
-/* Bewegung erkannt -> ntfy-Push (mit Abklingzeit) */
+/* motion detected -> ntfy push (with cooldown) */
 void netmon_motion_event(float level);
-/* Bewegung beendet -> Status fuer Fernzugriff */
+/* motion ended -> status for remote access */
 void netmon_motion_clear(void);
-/* Status sofort senden (z. B. nach Konfig-Aenderung) */
+/* send status now (e.g. after a config change) */
 void netmon_status_now(void);
-/* Testnachricht senden */
+/* send a test message */
 void netmon_test_notification(void);

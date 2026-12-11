@@ -1,10 +1,10 @@
 #pragma once
 /*
- * Kopplung zweier RuView-Sensoren ueber ESP-NOW.
- * Jeder Sensor sendet ~25 Pakete/s an den Partner. Der Partner misst die CSI
- * dieser Pakete -> zusaetzliche Messstrecke direkt zwischen den Sensoren.
- * Die Pakete tragen ausserdem den eigenen Bewegungsstatus.
+ * Pairing of two RuView sensors via ESP-NOW.
+ * Each sensor sends ~25 packets/s to its partner. The partner measures the CSI
+ * of these packets -> an extra measurement link directly between the sensors.
+ * The packets also carry the sender's own motion state.
  */
-void partner_start(void);     /* nach WLAN-Verbindung; liest partner_mac aus der Konfig */
+void partner_start(void);     /* after WiFi connects; reads partner_mac from the config */
 void partner_stop(void);
 void partner_reconfigure(void);

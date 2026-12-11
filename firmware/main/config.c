@@ -47,6 +47,7 @@ void config_defaults(ruview_config_t *c)
     c->supply_voltage    = 5.0f;
     c->remote_enabled    = true;
     c->remote_interval_s = 600;
+    strlcpy(c->lang, "en", sizeof(c->lang));
 }
 
 static void clamp_cfg(ruview_config_t *c)
@@ -56,6 +57,7 @@ static void clamp_cfg(ruview_config_t *c)
     c->wifi_pass[sizeof(c->wifi_pass) - 1] = 0;
     c->ntfy_server[sizeof(c->ntfy_server) - 1] = 0;
     c->ntfy_topic[sizeof(c->ntfy_topic) - 1] = 0;
+    if (strcmp(c->lang, "de") != 0) strlcpy(c->lang, "en", sizeof(c->lang));
     c->range_m           = clampf(c->range_m, 0.5f, 10.0f);
     c->sensitivity       = clampi(c->sensitivity, 1, 100);
     c->sample_rate_hz    = clampi(c->sample_rate_hz / 10 * 10, 10, 100);
@@ -93,14 +95,14 @@ void config_init(void)
     if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
         stored_t st;
         size_t len = sizeof(st);
-        /* aeltere Versionen speichern einen kuerzeren Block: neue Felder behalten Standardwerte */
+        /* older versions store a shorter blob: new fields keep their defaults */
         const size_t hdr = offsetof(stored_t, cfg);
         if (nvs_get_blob(h, KEY, &st, &len) == ESP_OK && len > hdr && len <= sizeof(st) &&
             st.magic == CFG_MAGIC) {
             memcpy(&s_cfg, &st.cfg, len - hdr);
-            ESP_LOGI(TAG, "Konfiguration geladen (%u Bytes)", (unsigned)len);
+            ESP_LOGI(TAG, "Config loaded (%u bytes)", (unsigned)len);
         } else {
-            ESP_LOGW(TAG, "Keine gueltige Konfiguration, verwende Standardwerte");
+            ESP_LOGW(TAG, "No valid config, using defaults");
         }
         nvs_close(h);
     }
@@ -126,7 +128,7 @@ esp_err_t config_set(const ruview_config_t *in)
     s_cfg = c;
     xSemaphoreGive(s_lock);
     esp_err_t err = save(&c);
-    if (err != ESP_OK) ESP_LOGE(TAG, "Speichern fehlgeschlagen: %s", esp_err_to_name(err));
+    if (err != ESP_OK) ESP_LOGE(TAG, "Saving failed: %s", esp_err_to_name(err));
     return err;
 }
 
@@ -138,4 +140,9 @@ void config_factory_reset(void)
         nvs_commit(h);
         nvs_close(h);
     }
+}
+
+bool config_is_de(void)
+{
+    return s_cfg.lang[0] == 'd' && s_cfg.lang[1] == 'e';
 }

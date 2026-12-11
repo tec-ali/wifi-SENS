@@ -1,4 +1,4 @@
 #pragma once
 void web_start(void);
-/* Live-Daten an alle WebSocket-Clients senden */
+/* send live data to all WebSocket clients */
 void web_broadcast_live(void);

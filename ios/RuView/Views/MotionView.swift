@@ -8,8 +8,8 @@ struct MotionView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Card(title: "Bewegungsverlauf", systemImage: "chart.xyaxis.line", tint: .orange) {
-                    Picker("Zeitraum", selection: $window) {
+                Card(title: L("Motion history"), systemImage: "chart.xyaxis.line", tint: .orange) {
+                    Picker(L("Time range"), selection: $window) {
                         Text("1 Min").tag(60.0)
                         Text("2 Min").tag(120.0)
                         Text("5 Min").tag(300.0)
@@ -19,19 +19,19 @@ struct MotionView: View {
                     let cutoff = Date().addingTimeInterval(-window)
                     Chart {
                         ForEach(client.motionHistory.filter { $0.date >= cutoff }) { p in
-                            AreaMark(x: .value("Zeit", p.date), y: .value("Stärke", p.value))
+                            AreaMark(x: .value(L("Time"), p.date), y: .value(L("Level"), p.value))
                                 .foregroundStyle(LinearGradient(colors: [.red.opacity(0.6), .orange.opacity(0.1)],
                                                                 startPoint: .top, endPoint: .bottom))
                                 .interpolationMethod(.monotone)
-                            LineMark(x: .value("Zeit", p.date), y: .value("Stärke", p.value))
+                            LineMark(x: .value(L("Time"), p.date), y: .value(L("Level"), p.value))
                                 .foregroundStyle(.orange)
                                 .interpolationMethod(.monotone)
                         }
-                        RuleMark(y: .value("Schwelle", 50))
+                        RuleMark(y: .value(L("Threshold"), 50))
                             .foregroundStyle(.red.opacity(0.7))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             .annotation(position: .top, alignment: .leading) {
-                                Text("Auslöse-Schwelle").font(.caption2).foregroundStyle(.red)
+                                Text(L("Trigger threshold")).font(.caption2).foregroundStyle(.red)
                             }
                     }
                     .chartYScale(domain: 0...100)
@@ -40,32 +40,32 @@ struct MotionView: View {
 
                 MotionDiagnosticsCard()
 
-                Card(title: "Live-Signal (CSI-Unterträger)", systemImage: "waveform", tint: .purple) {
+                Card(title: L("Live signal (CSI subcarriers)"), systemImage: "waveform", tint: .purple) {
                     CSIWaterfall(frames: client.ampFrames)
                         .frame(height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
-                    Text("Jede Zeile ist ein Messzeitpunkt, jede Spalte ein WLAN-Unterträger. Bewegung erzeugt sichtbare Muster.")
+                    Text(L("Each row is a point in time, each column a WiFi subcarrier. Motion creates visible patterns."))
                         .font(.caption2).foregroundStyle(.secondary)
                 }
 
-                Card(title: "Vitalwerte-Verlauf", systemImage: "heart.text.square", tint: .pink) {
+                Card(title: L("Vitals history"), systemImage: "heart.text.square", tint: .pink) {
                     Chart {
                         ForEach(client.breathHistory) { p in
-                            LineMark(x: .value("Zeit", p.date), y: .value("/min", p.value), series: .value("Art", "Atmung"))
+                            LineMark(x: .value(L("Time"), p.date), y: .value("/min", p.value), series: .value(L("Type"), L("Breathing")))
                                 .foregroundStyle(.cyan)
                         }
                         ForEach(client.heartHistory) { p in
-                            LineMark(x: .value("Zeit", p.date), y: .value("/min", p.value), series: .value("Art", "Herz"))
+                            LineMark(x: .value(L("Time"), p.date), y: .value("/min", p.value), series: .value(L("Type"), L("Heart")))
                                 .foregroundStyle(.red)
                         }
                     }
-                    .chartForegroundStyleScale(["Atmung": Color.cyan, "Herz": Color.red])
+                    .chartForegroundStyleScale([L("Breathing"): Color.cyan, L("Heart"): Color.red])
                     .frame(height: 160)
                 }
 
-                Card(title: "Ereignisse", systemImage: "list.bullet.rectangle", tint: .red) {
+                Card(title: L("Events"), systemImage: "list.bullet.rectangle", tint: .red) {
                     if client.events.isEmpty {
-                        Text("Noch keine Bewegung erkannt.").foregroundStyle(.secondary)
+                        Text(L("No motion detected yet.")).foregroundStyle(.secondary)
                     } else {
                         ForEach(client.events.prefix(30)) { e in
                             HStack {
@@ -77,19 +77,19 @@ struct MotionView: View {
                             .font(.callout)
                             Divider()
                         }
-                        Button("Liste leeren", role: .destructive) { client.clearEvents() }
+                        Button(L("Clear list"), role: .destructive) { client.clearEvents() }
                             .font(.callout)
                     }
                 }
             }
             .padding()
         }
-        .navigationTitle("Bewegung")
+        .navigationTitle(L("Motion"))
         .sensorToolbar()
     }
 }
 
-/// Wasserfall-Darstellung der CSI-Amplituden
+/// Waterfall view of the CSI amplitudes
 struct CSIWaterfall: View {
     var frames: [[Int]]
 
@@ -114,7 +114,7 @@ struct CSIWaterfall: View {
 }
 
 
-/// Zeigt, warum der Sensor Bewegung meldet (Messwert gegen Schwelle)
+/// Shows why the sensor reports motion (reading vs. threshold)
 struct MotionDiagnosticsCard: View {
     @EnvironmentObject var client: DeviceClient
     @State private var busy = false
@@ -124,14 +124,14 @@ struct MotionDiagnosticsCard: View {
         let idx = l?.index ?? 0
         let thr = l?.thr ?? client.config?.thresholdIndex ?? 0
         let calibrated = l?.calib.calibrated ?? false
-        Card(title: "Messdetails", systemImage: "stethoscope", tint: .teal) {
-            KeyValueRow(key: "Messwert", value: String(format: "%.2f×", idx), systemImage: "waveform.path")
-            KeyValueRow(key: "Auslöse-Schwelle", value: thr > 0 ? String(format: "%.2f×", thr) : "–", systemImage: "line.horizontal.3.decrease")
-            KeyValueRow(key: "Kalibriert", value: calibrated ? "ja" : "nein (automatisch)", systemImage: "scope")
+        Card(title: L("Measurement details"), systemImage: "stethoscope", tint: .teal) {
+            KeyValueRow(key: L("Reading"), value: String(format: "%.2f×", idx), systemImage: "waveform.path")
+            KeyValueRow(key: L("Trigger threshold"), value: thr > 0 ? String(format: "%.2f×", thr) : "–", systemImage: "line.horizontal.3.decrease")
+            KeyValueRow(key: L("Calibrated"), value: calibrated ? L("yes") : L("no (automatic)"), systemImage: "scope")
             if let n = l?.autoRecal, n > 0 {
-                KeyValueRow(key: "Selbst nachkalibriert", value: "\(n)×", systemImage: "arrow.triangle.2.circlepath")
+                KeyValueRow(key: L("Self-recalibrated"), value: "\(n)×", systemImage: "arrow.triangle.2.circlepath")
             }
-            Text("Leerer Raum ≈ 1,0×. Ab der Schwelle gilt es als Bewegung. Meldet der Sensor dauernd Bewegung, obwohl niemand da ist: Raum verlassen und kalibrieren, Empfindlichkeit oder Reichweite senken, und Ventilatoren, Haustiere oder Vorhänge im Luftzug prüfen.")
+            Text(L("Empty room ≈ 1.0×. Above the threshold it counts as motion. If the sensor reports motion all the time although nobody is there: leave the room and calibrate, lower sensitivity or range, and check for fans, pets or curtains in a draft."))
                 .font(.caption2).foregroundStyle(.secondary)
             Button {
                 busy = true
@@ -140,14 +140,14 @@ struct MotionDiagnosticsCard: View {
                     busy = false
                 }
             } label: {
-                Label(busy ? "Startet …" : "Leeren Raum kalibrieren (20 s)", systemImage: "scope")
+                Label(busy ? L("Starting …") : L("Calibrate empty room (20 s)"), systemImage: "scope")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .tint(.teal)
             .disabled(busy || (l?.calib.active ?? false))
             if l?.calib.active == true {
-                ProgressView(value: l?.calib.progress ?? 0) { Text("Kalibriere – bitte Raum verlassen").font(.caption) }
+                ProgressView(value: l?.calib.progress ?? 0) { Text(L("Calibrating – please leave the room")).font(.caption) }
             }
         }
     }

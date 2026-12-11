@@ -68,9 +68,9 @@ struct ConnectionBadge: View {
     }
     var text: String {
         switch client.state {
-        case .connected: return "Verbunden"
-        case .connecting: return "Verbinde …"
-        case .disconnected: return "Getrennt"
+        case .connected: return L("Connected")
+        case .connecting: return L("Connecting …")
+        case .disconnected: return L("Disconnected")
         }
     }
 }
@@ -78,10 +78,10 @@ struct ConnectionBadge: View {
 func rssiText(_ rssi: Int) -> String {
     let q: String
     switch rssi {
-    case (-55)...: q = "sehr gut"
-    case (-67)...: q = "gut"
-    case (-75)...: q = "mittel"
-    default: q = "schwach"
+    case (-55)...: q = L("very good")
+    case (-67)...: q = L("good")
+    case (-75)...: q = L("fair")
+    default: q = L("weak")
     }
     return "\(rssi) dBm (\(q))"
 }

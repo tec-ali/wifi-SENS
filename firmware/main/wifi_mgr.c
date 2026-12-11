@@ -38,7 +38,7 @@ static void start_ap(void)
     esp_wifi_set_mode(s_has_creds ? WIFI_MODE_APSTA : WIFI_MODE_AP);
     esp_wifi_set_config(WIFI_IF_AP, &ap);
     s_ap_active = true;
-    ESP_LOGW(TAG, "Setup-Hotspot aktiv: %s (Passwort: %s) -> http://192.168.4.1",
+    ESP_LOGW(TAG, "Setup hotspot active: %s (password: %s) -> http://192.168.4.1",
              s_ap_ssid, CONFIG_RUVIEW_AP_PASS);
 }
 
@@ -47,7 +47,7 @@ static void stop_ap(void)
     if (!s_ap_active || !s_has_creds) return;
     esp_wifi_set_mode(WIFI_MODE_STA);
     s_ap_active = false;
-    ESP_LOGI(TAG, "Setup-Hotspot beendet");
+    ESP_LOGI(TAG, "Setup hotspot stopped");
 }
 
 static void reconnect_cb(void *arg) { esp_wifi_connect(); }
@@ -64,14 +64,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         s_connected = false;
         csi_stop();
         s_retry++;
-        ESP_LOGW(TAG, "WLAN getrennt (Grund %d), Versuch %d", d->reason, s_retry);
+        ESP_LOGW(TAG, "WiFi disconnected (reason %d), attempt %d", d->reason, s_retry);
         if (s_retry >= AP_FALLBACK_RETRIES) start_ap();
         int delay_ms = s_retry < 5 ? 1000 : 5000;
         esp_timer_stop(s_reconnect_timer);
         esp_timer_start_once(s_reconnect_timer, delay_ms * 1000LL);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *e = data;
-        ESP_LOGI(TAG, "Verbunden, IP " IPSTR, IP2STR(&e->ip_info.ip));
+        ESP_LOGI(TAG, "Connected, IP " IPSTR, IP2STR(&e->ip_info.ip));
         s_connected = true;
         s_retry = 0;
         stop_ap();
@@ -85,7 +85,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 void wifi_mgr_apply_tx_power(int8_t dbm)
 {
     esp_err_t err = esp_wifi_set_max_tx_power(dbm * 4);
-    if (err != ESP_OK) ESP_LOGW(TAG, "TX-Leistung: %s", esp_err_to_name(err));
+    if (err != ESP_OK) ESP_LOGW(TAG, "TX power: %s", esp_err_to_name(err));
 }
 
 void wifi_mgr_start(void)
@@ -122,13 +122,13 @@ void wifi_mgr_start(void)
         sta.sta.pmf_cfg.capable = true;
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
-        /* 802.11b/g/n liefert gleichmaessigere CSI-Daten als 802.11ax */
+        /* 802.11b/g/n gives more uniform CSI data than 802.11ax */
         esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
     } else {
         start_ap();
     }
     ESP_ERROR_CHECK(esp_wifi_start());
-    /* Kein Stromsparmodus: sonst fehlen CSI-Pakete */
+    /* No power save: otherwise CSI packets are missed */
     esp_wifi_set_ps(WIFI_PS_NONE);
     if (s_has_creds) esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
     wifi_mgr_apply_tx_power(cfg.tx_power_dbm);
@@ -228,7 +228,7 @@ esp_err_t wifi_mgr_connect(const char *ssid, const char *pass)
     sta.sta.pmf_cfg.capable = true;
 
     bool was_connected = s_connected;
-    if (was_connected) esp_wifi_disconnect();   /* Event verbindet danach neu */
+    if (was_connected) esp_wifi_disconnect();   /* the event handler reconnects afterwards */
     wifi_mode_t mode;
     esp_wifi_get_mode(&mode);
     if (mode == WIFI_MODE_AP) esp_wifi_set_mode(WIFI_MODE_APSTA);
@@ -236,6 +236,6 @@ esp_err_t wifi_mgr_connect(const char *ssid, const char *pass)
     esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
     esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
     if (!was_connected) esp_wifi_connect();
-    ESP_LOGI(TAG, "Verbinde mit neuem WLAN '%s'", ssid);
+    ESP_LOGI(TAG, "Connecting to new WiFi '%s'", ssid);
     return ESP_OK;
 }

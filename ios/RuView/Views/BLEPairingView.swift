@@ -15,7 +15,7 @@ struct BLEPairingView: View {
             case .idle, .searching, .bluetoothUnavailable:
                 searchSection
             case .connecting:
-                Section { HStack { ProgressView(); Text("Verbinde mit \(ble.connectedName ?? "Sensor") …") } }
+                Section { HStack { ProgressView(); Text(L("Connecting to %@ …", ble.connectedName ?? "Sensor")) } }
             case .ready, .wifiScanning:
                 wifiSection
             case .wifiConnecting(let name):
@@ -23,17 +23,17 @@ struct BLEPairingView: View {
                     HStack(spacing: 12) {
                         ProgressView()
                         VStack(alignment: .leading) {
-                            Text("Sensor verbindet sich mit „\(name)“ …")
-                            Text("Das dauert bis zu 30 Sekunden.").font(.caption).foregroundStyle(.secondary)
+                            Text(L("Sensor is connecting to “%@” …", name))
+                            Text(L("This takes up to 30 seconds.")).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
             case .success(let ip):
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Gekoppelt!", systemImage: "checkmark.circle.fill")
+                        Label(L("Paired!"), systemImage: "checkmark.circle.fill")
                             .font(.title2.bold()).foregroundStyle(.green)
-                        Text("Der Sensor ist jetzt im WLAN „\(ble.status?.ssid ?? ssid)“ unter \(ip) erreichbar.")
+                        Text(L("The sensor is now on the WiFi “%@” at %@.", ble.status?.ssid ?? ssid, ip))
                     }
                     .padding(.vertical, 6)
                     Button {
@@ -42,26 +42,26 @@ struct BLEPairingView: View {
                         dismiss()
                         onDone()
                     } label: {
-                        Text("Sensor verwenden").bold().frame(maxWidth: .infinity)
+                        Text(L("Use sensor")).bold().frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                 } footer: {
-                    Text("Das iPhone muss im selben WLAN sein wie der Sensor.")
+                    Text(L("The iPhone must be on the same WiFi as the sensor."))
                 }
             case .failed(let msg):
                 Section {
                     Label(msg, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
                     if ble.status != nil {
-                        Button("Erneut versuchen") { ble.scanWiFi() }
+                        Button(L("Try again")) { ble.scanWiFi() }
                     }
-                    Button("Neu suchen") {
+                    Button(L("Scan again")) {
                         ble.disconnect()
                         ble.startSearch()
                     }
                 }
             }
         }
-        .navigationTitle("Per Bluetooth koppeln")
+        .navigationTitle(L("Pair via Bluetooth"))
         .onAppear { ble.startSearch() }
         .onDisappear {
             ble.stopSearch()
@@ -73,11 +73,11 @@ struct BLEPairingView: View {
         Section {
             if case .bluetoothUnavailable(let msg) = ble.phase {
                 Label(msg, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                Button("Erneut versuchen") { ble.startSearch() }
+                Button(L("Try again")) { ble.startSearch() }
             } else {
                 HStack {
                     ProgressView()
-                    Text("Suche RuView-Sensoren …").padding(.leading, 6)
+                    Text(L("Searching for RuView sensors …")).padding(.leading, 6)
                 }
             }
             ForEach(ble.sensors) { s in
@@ -90,15 +90,15 @@ struct BLEPairingView: View {
                     }
                 }
             }
-        } header: { Text("Sensoren in der Nähe") } footer: {
-            Text("Der Sensor ist in den ersten 5 Minuten nach dem Einschalten und im Setup-Modus per Bluetooth erreichbar. Wird er nicht gefunden: Sensor kurz vom Strom trennen und wieder anschließen.")
+        } header: { Text(L("Nearby sensors")) } footer: {
+            Text(L("The sensor can be reached via Bluetooth during the first 5 minutes after power-on and in setup mode. If it is not found: unplug the sensor briefly and plug it back in."))
         }
     }
 
     @ViewBuilder private var wifiSection: some View {
         Section {
             if ble.phase == .wifiScanning {
-                HStack { ProgressView(); Text("Suche WLAN-Netze …").padding(.leading, 6) }
+                HStack { ProgressView(); Text(L("Scanning WiFi networks …")).padding(.leading, 6) }
             }
             ForEach(ble.networks) { n in
                 Button { ssid = n.ssid } label: {
@@ -111,21 +111,21 @@ struct BLEPairingView: View {
                     }
                 }
             }
-            Button("Erneut suchen") { ble.scanWiFi() }
+            Button(L("Search again")) { ble.scanWiFi() }
                 .disabled(ble.phase == .wifiScanning)
-        } header: { Text("1. WLAN wählen (\(ble.connectedName ?? "Sensor"))") } footer: {
-            Text("Nur 2,4-GHz-Netze werden angezeigt.")
+        } header: { Text(L("1. Choose WiFi (%@)", ble.connectedName ?? "Sensor")) } footer: {
+            Text(L("Only 2.4 GHz networks are shown."))
         }
 
-        Section("2. Zugangsdaten") {
-            TextField("WLAN-Name (SSID)", text: $ssid)
+        Section(L("2. Credentials")) {
+            TextField(L("WiFi name (SSID)"), text: $ssid)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             HStack {
                 if showPassword {
-                    TextField("Passwort", text: $password)
+                    TextField(L("Password"), text: $password)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } else {
-                    SecureField("Passwort", text: $password)
+                    SecureField(L("Password"), text: $password)
                 }
                 Button { showPassword.toggle() } label: {
                     Image(systemName: showPassword ? "eye.slash" : "eye")
@@ -135,7 +135,7 @@ struct BLEPairingView: View {
             Button {
                 ble.connectWiFi(ssid: ssid, password: password)
             } label: {
-                Text("Sensor mit WLAN verbinden").bold().frame(maxWidth: .infinity)
+                Text(L("Connect sensor to WiFi")).bold().frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .disabled(ssid.isEmpty)

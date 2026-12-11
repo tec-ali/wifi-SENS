@@ -1,7 +1,7 @@
 #pragma once
 /*
- * WLAN-Kopplung per Bluetooth LE (NimBLE).
- * Aktiv im Setup-Modus und in den ersten 5 Minuten nach jedem Start.
+ * WiFi provisioning over Bluetooth LE (NimBLE).
+ * Active in setup mode and during the first 5 minutes after every boot.
  *
  * Service   7a3e0001-5e1b-4c5a-9f2d-52557669657e
  *  0002  ctrl     write   {"cmd":"scan"} | {"cmd":"connect","ssid":"..","pass":".."}

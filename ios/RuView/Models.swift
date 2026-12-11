@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Live-Daten (WebSocket /ws)
+// MARK: - Live data (WebSocket /ws)
 
 struct LiveData: Decodable, Equatable {
     var up: Int
@@ -20,7 +20,7 @@ struct LiveData: Decodable, Equatable {
     var floor: Double?
     var autoRecal: Int?
 
-    /// Messstrecke (0 = Router, 1 = Partner-Sensor)
+    /// Measurement link (0 = router, 1 = partner sensor)
     struct LinkInfo: Decodable, Equatable {
         var level: Double
         var index: Double
@@ -74,12 +74,12 @@ struct LiveData: Decodable, Equatable {
 extension LiveData.Vitals {
     var stateText: String {
         switch state {
-        case "ok": return "Messung aktiv"
-        case "collecting": return "Sammle Daten … \(Int(progress * 100)) %"
-        case "motion": return "Pausiert – Bewegung"
-        case "absent": return "Keine Person erkannt"
-        case "off": return "Deaktiviert"
-        case "remote": return "Fernzugriff – keine aktuellen Vitalwerte"
+        case "ok": return L("Measuring")
+        case "collecting": return L("Collecting data … %@ %%", "\(Int(progress * 100))")
+        case "motion": return L("Paused – motion")
+        case "absent": return L("No person detected")
+        case "off": return L("Disabled")
+        case "remote": return L("Remote access – no current vitals")
         default: return state
         }
     }
@@ -132,7 +132,7 @@ struct DeviceStatus: Decodable, Equatable {
     }
 }
 
-// MARK: - Einstellungen (/api/config)
+// MARK: - Settings (/api/config)
 
 struct DeviceConfig: Codable, Equatable {
     var deviceName: String
@@ -157,6 +157,7 @@ struct DeviceConfig: Codable, Equatable {
     var remoteEnabled: Bool?
     var remoteIntervalS: Int?
     var partnerMac: String?
+    var lang: String?
     var thresholdIndex: Double?
 }
 
@@ -173,7 +174,7 @@ struct CommandResult: Decodable {
     var info: String
 }
 
-// MARK: - Sensoren
+// MARK: - Sensors
 
 struct SensorDevice: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -185,7 +186,7 @@ struct SensorDevice: Codable, Identifiable, Equatable {
     var icon: String = "sensor.fill"
 }
 
-/// Status, den der Sensor für den Fernzugriff an <topic>-status sendet
+/// Status the sensor sends to <topic>-status for remote access
 struct RemoteStatus: Decodable {
     var ev: String?
     var h: String?
@@ -212,7 +213,7 @@ struct NtfyMessage: Decodable {
 }
 
 extension LiveData {
-    /// Live-Daten aus einem Fernzugriff-Status (ohne Rohsignal)
+    /// Live data built from a remote status (without raw signal)
     init(remote r: RemoteStatus, at date: Date) {
         let age = Int(Date().timeIntervalSince(date))
         let vitalsOK = (r.bc ?? 0) > 0 || (r.hc ?? 0) > 0
@@ -233,7 +234,7 @@ extension LiveData {
     }
 }
 
-// MARK: - Verlauf
+// MARK: - History
 
 struct TimePoint: Identifiable {
     let id = UUID()
@@ -264,16 +265,16 @@ enum JSON {
 func formatDuration(_ s: Int) -> String {
     if s < 0 { return "–" }
     let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60, sec = s % 60
-    if d > 0 { return "\(d) T \(h) Std" }
-    if h > 0 { return "\(h) Std \(m) Min" }
-    if m > 0 { return "\(m) Min \(sec) s" }
+    if d > 0 { return L("%@ d %@ h", "\(d)", "\(h)") }
+    if h > 0 { return L("%@ h %@ min", "\(h)", "\(m)") }
+    if m > 0 { return L("%@ min %@ s", "\(m)", "\(sec)") }
     return "\(sec) s"
 }
 
 func relativeText(_ date: Date) -> String {
     let s = Int(Date().timeIntervalSince(date))
-    if s < 60 { return "gerade eben" }
-    if s < 3600 { return "vor \(s / 60) Min" }
-    if s < 86400 { return "vor \(s / 3600) Std" }
-    return "vor \(s / 86400) T"
+    if s < 60 { return L("just now") }
+    if s < 3600 { return L("%@ min ago", "\(s / 60)") }
+    if s < 86400 { return L("%@ h ago", "\(s / 3600)") }
+    return L("%@ d ago", "\(s / 86400)")
 }

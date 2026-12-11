@@ -18,7 +18,7 @@ typedef struct __attribute__((packed)) {
     uint32_t magic;
     uint16_t seq;
     uint8_t  level;
-    uint8_t  flags;     /* bit0 Bewegung, bit1 Anwesenheit */
+    uint8_t  flags;     /* bit0 motion, bit1 presence */
     char     name[24];
 } rv_pkt_t;
 
@@ -71,7 +71,7 @@ static void send_task(void *arg)
         w->partner_seen = seen;
         state_unlock();
 
-        vTaskDelay(pdMS_TO_TICKS(40));   /* ~25 Pakete/s */
+        vTaskDelay(pdMS_TO_TICKS(40));   /* ~25 packets/s */
     }
     s_task = NULL;
     vTaskDelete(NULL);
@@ -91,7 +91,7 @@ void partner_start(void)
         return;
     }
     if (!s_init) {
-        if (esp_now_init() != ESP_OK) { ESP_LOGE(TAG, "ESP-NOW-Init fehlgeschlagen"); return; }
+        if (esp_now_init() != ESP_OK) { ESP_LOGE(TAG, "ESP-NOW init failed"); return; }
         esp_now_register_recv_cb(on_recv);
         s_init = true;
     }
@@ -99,11 +99,11 @@ void partner_start(void)
     memcpy(s_peer, cfg.partner_mac, 6);
     esp_now_peer_info_t pi = { 0 };
     memcpy(pi.peer_addr, s_peer, 6);
-    pi.channel = 0;                 /* aktueller Kanal (= Router-Kanal) */
+    pi.channel = 0;                 /* current channel (= router channel) */
     pi.ifidx = WIFI_IF_STA;
     pi.encrypt = false;
-    if (esp_now_add_peer(&pi) != ESP_OK) { ESP_LOGE(TAG, "Peer konnte nicht hinzugefuegt werden"); return; }
-    /* OFDM-Rate, damit der Partner CSI (HT-LTF) messen kann */
+    if (esp_now_add_peer(&pi) != ESP_OK) { ESP_LOGE(TAG, "Could not add peer"); return; }
+    /* OFDM rate so the partner can measure CSI (HT-LTF) */
     esp_now_rate_config_t rc = {
         .phymode = WIFI_PHY_MODE_HT20,
         .rate = WIFI_PHY_RATE_MCS0_LGI,
@@ -118,7 +118,7 @@ void partner_start(void)
         s_run = true;
         xTaskCreate(send_task, "partner", 3072, NULL, 3, &s_task);
     }
-    ESP_LOGI(TAG, "Gekoppelt mit %02x:%02x:%02x:%02x:%02x:%02x",
+    ESP_LOGI(TAG, "Paired with %02x:%02x:%02x:%02x:%02x:%02x",
              s_peer[0], s_peer[1], s_peer[2], s_peer[3], s_peer[4], s_peer[5]);
 }
 

@@ -73,7 +73,7 @@ final class DeviceClient: ObservableObject, Identifiable {
 
     var remoteConfigured: Bool { !device.ntfyTopic.isEmpty }
 
-    // MARK: Verbindung
+    // MARK: Connection
 
     func connect() {
         guard !host.isEmpty else { return }
@@ -132,9 +132,9 @@ final class DeviceClient: ObservableObject, Identifiable {
                 if Task.isCancelled { return }
                 withAnimation(.snappy) { state = .disconnected }
                 localFailures += 1
-                lastError = remoteConfigured ? nil : "Sensor nicht erreichbar – neuer Versuch …"
+                lastError = remoteConfigured ? nil : L("Sensor not reachable – retrying …")
                 if localFailures >= 1 { Task { await self.fetchRemote() } }
-                // außer Haus seltener lokal probieren
+                // when away, try the local connection less often
                 let delay: UInt64 = localFailures > 3 ? 20_000_000_000 : 3_000_000_000
                 try? await Task.sleep(nanoseconds: delay)
                 if shouldRun { openSocket() }
@@ -200,7 +200,7 @@ final class DeviceClient: ObservableObject, Identifiable {
         }
     }
 
-    // MARK: Fernzugriff (ntfy)
+    // MARK: Remote access (ntfy)
 
     private func startRemoteLoop() {
         remoteTask?.cancel()
@@ -219,7 +219,7 @@ final class DeviceClient: ObservableObject, Identifiable {
         guard let (data, resp) = try? await session.data(from: url),
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let text = String(data: data, encoding: .utf8) else {
-            remoteError = "Fernzugriff nicht erreichbar"
+            remoteError = L("Remote access not reachable")
             return
         }
         remoteError = nil
@@ -285,7 +285,7 @@ final class DeviceClient: ObservableObject, Identifiable {
             espLatencyMs = Date().timeIntervalSince(t0) * 1000
             if !s.wifi.hostname.isEmpty && device.hostname != s.wifi.hostname { device.hostname = s.wifi.hostname }
         } catch {
-            if state != .connected && !remoteConfigured { lastError = "Sensor nicht erreichbar (\(host))" }
+            if state != .connected && !remoteConfigured { lastError = L("Sensor not reachable (%@)", host) }
         }
     }
 
@@ -302,6 +302,7 @@ final class DeviceClient: ObservableObject, Identifiable {
             let c: DeviceConfig = try await request("api/config")
             config = c
             learn(from: c)
+            if let l = c.lang, l != Lang.code { await syncLanguage() }
         } catch { }
     }
 
@@ -312,15 +313,15 @@ final class DeviceClient: ObservableObject, Identifiable {
             let n: DeviceConfig = try await request("api/config", method: "POST", body: body)
             config = n
             learn(from: n)
-            toast = "Einstellungen gespeichert"
+            toast = L("Settings saved")
             return true
         } catch {
-            toast = "Speichern fehlgeschlagen – Sensor im WLAN?"
+            toast = L("Saving failed – is the sensor on WiFi?")
             return false
         }
     }
 
-    /// Einzelne Einstellungen direkt ändern (z. B. LED-Schalter)
+    /// Change individual settings directly (e.g. the LED switch)
     @discardableResult
     func patchConfig(_ fields: [String: Any]) async -> Bool {
         guard let body = try? JSONSerialization.data(withJSONObject: fields) else { return false }
@@ -330,8 +331,16 @@ final class DeviceClient: ObservableObject, Identifiable {
             learn(from: n)
             return true
         } catch {
-            toast = "\(deviceName) nicht erreichbar"
+            toast = L("%@ not reachable", deviceName)
             return false
+        }
+    }
+
+    /// Tells the sensor which language to use for push messages (firmware 1.4+).
+    func syncLanguage() async {
+        guard isConnected, let body = try? JSONSerialization.data(withJSONObject: ["lang": Lang.code]) else { return }
+        if let n: DeviceConfig = try? await request("api/config", method: "POST", body: body) {
+            config = n
         }
     }
 
@@ -345,7 +354,7 @@ final class DeviceClient: ObservableObject, Identifiable {
             toast = r.info
             return r
         } catch {
-            toast = "Befehl fehlgeschlagen – nur im Heimnetz möglich"
+            toast = L("Command failed – only possible on your home network")
             return nil
         }
     }
@@ -358,10 +367,10 @@ final class DeviceClient: ObservableObject, Identifiable {
         guard let body = try? JSONSerialization.data(withJSONObject: ["ssid": ssid, "pass": password]) else { return false }
         do {
             let _: CommandResult = try await request("api/wifi", method: "POST", body: body, host: host)
-            toast = "WLAN gespeichert – Sensor startet neu"
+            toast = L("WiFi saved – sensor is restarting")
             return true
         } catch {
-            toast = "WLAN konnte nicht gespeichert werden"
+            toast = L("Could not save WiFi")
             return false
         }
     }

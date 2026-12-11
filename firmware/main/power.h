@@ -2,8 +2,8 @@
 #include <stdbool.h>
 
 void power_init(void);
-/* alle ~500 ms aufrufen */
+/* call every ~500 ms */
 void power_update(float dt_s);
 void power_reset_energy(void);
-/* nach Konfig-Aenderung (INA219 an/aus, Pins) */
+/* after a config change (INA219 on/off, pins) */
 void power_reconfigure(void);

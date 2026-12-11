@@ -45,8 +45,8 @@ static void csi_cb(void *ctx, wifi_csi_info_t *info)
 {
     if (!s_running || !info || !info->buf || info->len < 8) return;
     uint8_t link;
-    if (memcmp(info->mac, s_bssid, 6) == 0) link = 0;                       /* Router     */
-    else if (s_partner_on && memcmp(info->mac, s_partner, 6) == 0) link = 1; /* Partner-ESP */
+    if (memcmp(info->mac, s_bssid, 6) == 0) link = 0;                       /* router      */
+    else if (s_partner_on && memcmp(info->mac, s_partner, 6) == 0) link = 1; /* partner ESP */
     else return;
 
     csi_sample_t s;
@@ -103,7 +103,7 @@ static void start_ping(uint16_t hz)
     if (esp_ping_new_session(&pc, &cbs, &s_ping) == ESP_OK) {
         esp_ping_start(s_ping);
     } else {
-        ESP_LOGE(TAG, "Ping-Session konnte nicht erstellt werden");
+        ESP_LOGE(TAG, "Could not create ping session");
         s_ping = NULL;
     }
 }
@@ -123,7 +123,7 @@ void csi_start(uint32_t gw_addr)
     if (s_running) csi_stop();
     wifi_ap_record_t ap;
     if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK) {
-        ESP_LOGE(TAG, "Keine AP-Info, CSI nicht gestartet");
+        ESP_LOGE(TAG, "No AP info, CSI not started");
         unlock();
         return;
     }
@@ -163,7 +163,7 @@ void csi_start(uint32_t gw_addr)
     s_running = true;
     start_ping(cfg.sample_rate_hz);
     partner_start();
-    ESP_LOGI(TAG, "CSI aktiv, %d Hz", cfg.sample_rate_hz);
+    ESP_LOGI(TAG, "CSI running, %d Hz", cfg.sample_rate_hz);
     unlock();
 }
 

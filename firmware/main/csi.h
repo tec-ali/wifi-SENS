@@ -5,18 +5,18 @@
 
 typedef struct {
     int64_t  ts_us;
-    uint16_t len;              /* Rohlaenge, um Pakettypen zu trennen */
+    uint16_t len;              /* raw length, to separate packet types */
     int8_t   rssi;
-    uint8_t  n;                /* Anzahl Unterträger                  */
-    uint8_t  link;             /* 0 = Router, 1 = Partner-ESP         */
+    uint8_t  n;                /* number of subcarriers              */
+    uint8_t  link;             /* 0 = router, 1 = partner ESP        */
     uint8_t  amp[RUVIEW_MAX_SC];
 } csi_sample_t;
 
-/* Startet CSI-Erfassung + Ping-Verkehr zum Router (gw = IPv4, Netzwerk-Byteorder). */
+/* Starts CSI capture + ping traffic to the router (gw = IPv4, network byte order). */
 void csi_start(uint32_t gw_addr);
 void csi_stop(void);
-/* Abtastrate geaendert -> Ping-Intervall neu setzen. */
+/* Sample rate changed -> reset the ping interval. */
 void csi_set_rate(uint16_t hz);
 bool csi_running(void);
-/* Partner-MAC fuer die zweite Messstrecke (NULL = keine) */
+/* Partner MAC for the second measurement link (NULL = none) */
 void csi_set_partner(const uint8_t *mac);

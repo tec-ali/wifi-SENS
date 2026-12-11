@@ -31,9 +31,9 @@ int  wifi_mgr_scan(wifi_scan_entry_t *out, int max);
 void wifi_mgr_get_info(wifi_info_t *out);
 void wifi_mgr_apply_tx_power(int8_t dbm);
 bool wifi_mgr_connected(void);
-/* Speichert Zugangsdaten und verbindet sofort (ohne Neustart). */
+/* Saves credentials and connects immediately (no restart). */
 esp_err_t wifi_mgr_connect(const char *ssid, const char *pass);
-/* letzter Trennungsgrund (wifi_err_reason_t), 0 = keiner */
+/* last disconnect reason (wifi_err_reason_t), 0 = none */
 int wifi_mgr_last_reason(void);
-/* Speichert neue Zugangsdaten (wirksam nach Neustart). */
+/* Saves new credentials (effective after restart). */
 esp_err_t wifi_mgr_set_credentials(const char *ssid, const char *pass);

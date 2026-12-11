@@ -1,8 +1,8 @@
 /*
- * Stromverbrauch:
- *  - mit INA219 (I2C, optional): echte Messung von Spannung/Strom.
- *  - ohne Sensor: Schaetzung aus Funkzustand, Paketrate, TX-Leistung, LED.
- *    Grundlage sind typische Werte aus dem ESP32-C6-Datenblatt.
+ * Power consumption:
+ *  - with INA219 (I2C, optional): real voltage/current measurement.
+ *  - without sensor: estimate from radio state, packet rate, TX power, LED.
+ *    Based on typical values from the ESP32-C6 datasheet.
  */
 #include "power.h"
 #include "driver/i2c_master.h"
@@ -51,21 +51,21 @@ static void ina_init(const ruview_config_t *cfg)
         .glitch_ignore_cnt = 7,
         .flags.enable_internal_pullup = true,
     };
-    if (i2c_new_master_bus(&bc, &s_bus) != ESP_OK) { ESP_LOGE(TAG, "I2C-Bus Fehler"); return; }
+    if (i2c_new_master_bus(&bc, &s_bus) != ESP_OK) { ESP_LOGE(TAG, "I2C bus error"); return; }
     i2c_device_config_t dc = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = INA219_ADDR,
         .scl_speed_hz = 100000,
     };
     if (i2c_master_bus_add_device(s_bus, &dc, &s_dev) != ESP_OK) { ina_deinit(); return; }
-    /* 32 V Bus, +-320 mV Shunt, 12 bit, kontinuierlich */
+    /* 32 V bus, +-320 mV shunt, 12 bit, continuous */
     if (ina_write(0x00, 0x399F) != ESP_OK) {
-        ESP_LOGW(TAG, "INA219 antwortet nicht (SDA %d, SCL %d)", cfg->ina219_sda, cfg->ina219_scl);
+        ESP_LOGW(TAG, "INA219 not responding (SDA %d, SCL %d)", cfg->ina219_sda, cfg->ina219_scl);
         ina_deinit();
         return;
     }
     s_ina_ok = true;
-    ESP_LOGI(TAG, "INA219 aktiv");
+    ESP_LOGI(TAG, "INA219 active");
 }
 
 void power_init(void)
@@ -97,9 +97,9 @@ static bool measure(const ruview_config_t *cfg, float *v, float *ma)
 
 static float estimate_ma(const ruview_config_t *cfg, const ruview_state_t *st)
 {
-    /* CPU 160 MHz + Funk dauerhaft im Empfang (kein Modem-Sleep) */
+    /* CPU 160 MHz + radio always receiving (no modem sleep) */
     float ma = 32.0f + 46.0f;
-    /* Sendebursts: Ping-Anfrage + ACKs, ~0.35 ms Luftzeit pro Paket */
+    /* TX bursts: ping request + ACKs, ~0.35 ms airtime per packet */
     float tx_ma = 120.0f + 9.0f * cfg->tx_power_dbm;
     float duty = st->csi_rate_hz * 0.00035f * 2.0f;
     if (duty > 0.5f) duty = 0.5f;
