@@ -16,6 +16,9 @@ struct LiveData: Decodable, Equatable {
     var calib: CalibInfo
     var links: [LinkInfo]?
     var partner: PartnerInfo?
+    var thr: Double?
+    var floor: Double?
+    var autoRecal: Int?
 
     /// Messstrecke (0 = Router, 1 = Partner-Sensor)
     struct LinkInfo: Decodable, Equatable {

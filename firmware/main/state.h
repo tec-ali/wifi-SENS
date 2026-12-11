@@ -21,6 +21,7 @@ typedef struct {
     uint32_t motion_events;
     int64_t  last_motion_us;
     float    noise_floor;
+    uint32_t auto_recal;      /* automatische Nachkalibrierungen */
 
     /* Vitalwerte */
     vitals_state_t vitals_state;

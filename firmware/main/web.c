@@ -175,6 +175,9 @@ static cJSON *live_json(void)
     cJSON_AddNumberToObject(j, "level", (int)(s.motion_level * 10) / 10.0);
     cJSON_AddNumberToObject(j, "index", (int)(s.motion_index * 100) / 100.0);
     cJSON_AddNumberToObject(j, "events", s.motion_events);
+    cJSON_AddNumberToObject(j, "thr", (int)(dsp_threshold(c.range_m, c.sensitivity) * 100) / 100.0);
+    cJSON_AddNumberToObject(j, "floor", (int)(s.noise_floor * 10000) / 10000.0);
+    cJSON_AddNumberToObject(j, "auto_recal", s.auto_recal);
     int64_t since = s.last_motion_us > 0 ? (esp_timer_get_time() - s.last_motion_us) / 1000000 : -1;
     cJSON_AddNumberToObject(j, "last_motion_s", (double)since);
 
