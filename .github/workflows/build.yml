@@ -102,3 +102,6 @@ jobs:
           name: RuView ${{ github.ref_name }}
           body_path: docs/RELEASE_NOTES.md
           files: release/*
+          draft: false
+          prerelease: false
+          make_latest: "true"
