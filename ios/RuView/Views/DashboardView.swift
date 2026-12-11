@@ -80,6 +80,7 @@ struct DashboardView: View {
                             .offset(y: appeared ? 0 : 30)
                             .animation(.spring(response: 0.5, dampingFraction: 0.8).delay(Double(i) * 0.06), value: appeared)
                     }
+                    TecaliSuggestion()
                     Button { showArrange = true } label: {
                         Label(L("Arrange overview"), systemImage: "square.grid.2x2")
                             .font(.footnote.weight(.semibold))

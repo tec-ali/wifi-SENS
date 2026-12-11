@@ -30,12 +30,17 @@ struct RuViewApp: App {
 struct RootView: View {
     @EnvironmentObject var store: DeviceStore
     @AppStorage(Lang.storageKey) private var language = AppLanguage.system.rawValue
+    @AppStorage("onboarding.done") private var onboardingDone = false
 
     var body: some View {
         content
             .id(language)                       // rebuild all texts when the language changes
             .environment(\.locale, Lang.locale)
             .onChange(of: language) { _, _ in store.syncLanguage() }
+            .fullScreenCover(isPresented: Binding(get: { !onboardingDone }, set: { _ in })) {
+                OnboardingView { onboardingDone = true }
+                    .environment(\.locale, Lang.locale)
+            }
     }
 
     @ViewBuilder private var content: some View {
