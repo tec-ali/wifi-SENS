@@ -97,6 +97,7 @@ jobs:
           cp tools/flash.sh tools/flash.bat release/
           cp README.md release/Guide.md
           cp README.de.md release/Anleitung.md
+          cp LICENSE release/LICENSE.txt
           ls -la release
       - uses: softprops/action-gh-release@v2
         with:

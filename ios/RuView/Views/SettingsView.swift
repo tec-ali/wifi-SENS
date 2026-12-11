@@ -177,6 +177,6 @@ struct CreditsView: View {
         Link(destination: URL(string: "https://github.com/tec-ali")!) {
             Label("github.com/tec-ali", systemImage: "link")
         }
-        Text("© 2026 tec-ali").font(.caption2).foregroundStyle(.secondary)
+        Text(L("© 2026 tec-ali · MIT License")).font(.caption2).foregroundStyle(.secondary)
     }
 }

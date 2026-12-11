@@ -190,3 +190,7 @@ close to the sensor, and the app only shows it when the signal confidence is hig
 ## Credits
 
 Created by **[tec-ali](https://github.com/tec-ali)** · [tecali.de](https://tecali.de)
+
+## License
+
+[MIT](LICENSE) © 2026 tec-ali
