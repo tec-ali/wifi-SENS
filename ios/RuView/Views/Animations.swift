@@ -46,10 +46,11 @@ struct RadarPulse: View {
                     let p = (t * 0.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
                     Circle()
                         .stroke(color.opacity(active ? (1 - p) * 0.7 : 0), lineWidth: 2)
-                        .scaleEffect(0.5 + p * 1.1)
+                        .scaleEffect(0.55 + p * 0.45)
                 }
             }
         }
+        .clipped()
     }
 }
 
