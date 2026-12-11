@@ -569,28 +569,54 @@ struct MiniRoom: View {
                     p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y))
                     ctx.stroke(p, with: .color(.cyan.opacity(0.18)), lineWidth: 1)
                 }
-                // Figur
+                // Figur (Strichmännchen mit Knien und Ellbogen)
                 let walking = input.motion
-                let x = size.width * (0.5 + 0.28 * CGFloat(sin(walking ? t * 0.6 : 0)) + 0.2 * CGFloat(input.side))
-                let base = size.height * 0.88
+                let x = size.width * (0.5 + 0.25 * CGFloat(sin(walking ? t * 0.5 : 0)) + 0.2 * CGFloat(input.side))
                 let alpha = !input.online ? 0.12 : (input.presence || input.motion ? 1.0 : 0.25)
                 let col = Color(red: 0.1 + 0.9 * hot, green: 0.6 - 0.2 * hot, blue: 1 - 0.8 * hot)
-                let s = walking ? sin(t * 7) : 0
-                let breath = sin(t * 2 * .pi * (input.breathOk ? input.breathBpm : 14) / 60)
-                var fig = Path()
-                let hip = CGPoint(x: x, y: base - 42)
-                let neck = CGPoint(x: x, y: base - 78 - breath)
-                fig.move(to: hip); fig.addLine(to: neck)
-                fig.move(to: hip); fig.addLine(to: CGPoint(x: x - 10 * s - 3, y: base))
-                fig.move(to: hip); fig.addLine(to: CGPoint(x: x + 10 * s + 3, y: base))
-                fig.move(to: CGPoint(x: x, y: neck.y + 6)); fig.addLine(to: CGPoint(x: x + 12 * s - 8, y: base - 50))
-                fig.move(to: CGPoint(x: x, y: neck.y + 6)); fig.addLine(to: CGPoint(x: x - 12 * s + 8, y: base - 50))
-                fig.addEllipse(in: CGRect(x: x - 8, y: neck.y - 18, width: 16, height: 16))
+                let fig = Self.stickFigure(x: x, ground: size.height * 0.92, height: size.height * 0.72,
+                                           phase: walking ? t * 6 : 0, walking: walking,
+                                           breath: sin(t * 2 * .pi * (input.breathOk ? input.breathBpm : 14) / 60))
                 var glow = ctx
                 glow.addFilter(.blur(radius: 6))
                 glow.stroke(fig, with: .color(col.opacity(alpha)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                ctx.stroke(fig, with: .color(col.opacity(alpha)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                ctx.stroke(fig, with: .color(col.opacity(alpha)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
         }
+    }
+
+    /// Menschliche Proportionen: Kopf ≈ 1/7.5 der Körpergröße, Hüfte auf halber Höhe
+    static func stickFigure(x: CGFloat, ground: CGFloat, height h: CGFloat,
+                            phase: Double, walking: Bool, breath: Double) -> Path {
+        let headR = h * 0.075
+        let s = sin(phase), c = cos(phase)
+        let bob: CGFloat = walking ? CGFloat(abs(c)) * h * 0.02 : 0
+        let hipY = ground - h * 0.50 - bob
+        let shoulderY = ground - h * 0.80 - CGFloat(breath) * h * 0.006 - bob
+        let neckY = ground - h * 0.84 - bob
+        let thigh = h * 0.25, shin = h * 0.25, upper = h * 0.18, fore = h * 0.17
+
+        func pt(_ from: CGPoint, _ len: CGFloat, _ angle: Double) -> CGPoint {
+            CGPoint(x: from.x + len * CGFloat(sin(angle)), y: from.y + len * CGFloat(cos(angle)))
+        }
+        var p = Path()
+        let hip = CGPoint(x: x, y: hipY)
+        let sh = CGPoint(x: x, y: shoulderY)
+        // Rumpf + Kopf
+        p.move(to: hip); p.addLine(to: CGPoint(x: x, y: neckY))
+        p.addEllipse(in: CGRect(x: x - headR, y: neckY - headR * 2.1, width: headR * 2, height: headR * 2))
+        for side in [1.0, -1.0] {
+            // Bein: beim Vorschwingen beugt sich das Knie
+            let la = walking ? 0.45 * s * side : 0.13 * side
+            let bend = walking ? 0.7 * max(0, c * side) : 0
+            let knee = pt(hip, thigh, la)
+            p.move(to: hip); p.addLine(to: knee); p.addLine(to: pt(knee, shin, la - bend))
+            // Arm: schwingt gegengleich zum Bein
+            let aa = walking ? -0.45 * s * side : 0.22 * side
+            let ab = walking ? 0.35 + 0.3 * max(0, -s * side) : 0.05 * side
+            let elbow = pt(sh, upper, aa)
+            p.move(to: sh); p.addLine(to: elbow); p.addLine(to: pt(elbow, fore, aa + ab))
+        }
+        return p
     }
 }

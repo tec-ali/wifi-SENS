@@ -37,6 +37,9 @@
 #define K_BR_HI     15
 #define K_HR_LO     19
 #define K_HR_HI     51
+/* Dauerhaft "Bewegung" ueber diese Zeit -> Grundrauschen hat sich geaendert
+ * (Router verstellt, Ventilator, Geraet umgestellt ...) -> automatisch nachkalibrieren */
+#define STUCK_US    (180LL * 1000000LL)
 
 static const uint8_t VSC_IDX[VSC] = { 2, 5, 8, 11, 14, 17, 20, 23, 40, 43, 46, 49, 52, 55, 58, 61 };
 
@@ -61,6 +64,8 @@ typedef struct {
     bool     motion_now;
     int64_t  last_motion_us;
     float    presence_hist;
+    int64_t  over_since;      /* seit wann ununterbrochen ueber der Schwelle */
+    float    over_cv;         /* mittlerer Messwert in dieser Zeit */
     uint32_t rate_cnt;
     float    rate;
     /* Vitalergebnisse */
@@ -231,7 +236,7 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
 
     if (L->floor <= 0) L->floor = cv;
     else if (cv < L->floor) L->floor = L->floor * 0.8f + cv * 0.2f;
-    else L->floor *= 1.0005f;
+    else L->floor *= 1.002f;                          /* ~1 %/s Anstieg */
 
     float base = li == 0 ? cfg->baseline : cfg->baseline_partner;
     float floor = base > 0 ? base : L->floor;
@@ -241,6 +246,31 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
     if (level > 100) level = 100;
     L->level_ema = L->level_ema * 0.5f + level * 0.5f;
     L->motion_now = !s_calib_active && L->index > thr;
+
+    /* Selbstheilung: Minuten lang ununterbrochen ueber der Schwelle ist
+     * praktisch immer ein veraendertes Grundrauschen, keine echte Bewegung. */
+    if (L->motion_now) {
+        if (L->over_since == 0) { L->over_since = now; L->over_cv = cv; }
+        else L->over_cv = L->over_cv * 0.98f + cv * 0.02f;
+        if (now - L->over_since > STUCK_US) {
+            float nb = L->over_cv * 1.05f;
+            ruview_config_t c;
+            config_get(&c);
+            if (li == 0) c.baseline = nb; else c.baseline_partner = nb;
+            config_set(&c);
+            L->floor = L->over_cv;
+            L->index = cv / nb;
+            L->level_ema = 0;
+            L->motion_now = false;
+            L->over_since = 0;
+            ruview_state_t *st = state_lock();
+            st->auto_recal++;
+            state_unlock();
+            ESP_LOGW(TAG, "Strecke %d: Dauer-Bewegung -> automatisch nachkalibriert (%.4f)", li, nb);
+        }
+    } else {
+        L->over_since = 0;
+    }
     if (L->motion_now) L->last_motion_us = now;
     float pres_thr = 1.0f + (thr - 1.0f) * 0.3f;
     L->presence_hist = L->presence_hist * 0.98f + (L->index > pres_thr ? 0.02f : 0.0f);

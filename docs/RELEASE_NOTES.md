@@ -18,6 +18,12 @@
 3. **Koppeln:** App öffnen → **Neuen Sensor per Bluetooth koppeln** → Sensor wählen → WLAN wählen → Passwort → *Verbinden*.
 4. **Kalibrieren:** Raum verlassen → *Steuerung → Leeren Raum kalibrieren*.
 
+### Neu in 1.3.1
+- **Keine Dauer-Bewegung mehr:** Meldet ein Sensor drei Minuten lang ununterbrochen Bewegung, kalibriert er sich automatisch neu. Auslöser für so etwas sind z. B. ein verstellter Router oder ein Ventilator.
+- Das Grundrauschen passt sich schneller an.
+- Neue Karte *Messdetails* im Bewegungs-Tab: zeigt Messwert, Schwelle und Kalibrierung und hat einen Kalibrieren-Knopf.
+- Übersicht: Die Vitalwerte-Kacheln sind jetzt gleich hoch, der Radar wird nicht mehr abgeschnitten, und die Figur geht natürlicher.
+
 ### Neu in 1.3.0
 - **3D-Live-Ansicht:** Raum in 3D mit leuchtender Figur, Funkwellen der Sensoren und Bodenkacheln aus den CSI-Daten.
   Die Figur zeigt echte Messwerte (Anwesenheit, Bewegungsstärke, Atemrhythmus), aber keine echte Körperhaltung.

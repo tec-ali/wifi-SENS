@@ -38,6 +38,8 @@ struct MotionView: View {
                     .frame(height: 200)
                 }
 
+                MotionDiagnosticsCard()
+
                 Card(title: "Live-Signal (CSI-Unterträger)", systemImage: "waveform", tint: .purple) {
                     CSIWaterfall(frames: client.ampFrames)
                         .frame(height: 160)
@@ -106,6 +108,46 @@ struct CSIWaterfall: View {
                     ctx.fill(Path(CGRect(x: CGFloat(c) * cw, y: CGFloat(r) * rh, width: cw + 0.5, height: rh + 0.5)),
                              with: .color(color))
                 }
+            }
+        }
+    }
+}
+
+
+/// Zeigt, warum der Sensor Bewegung meldet (Messwert gegen Schwelle)
+struct MotionDiagnosticsCard: View {
+    @EnvironmentObject var client: DeviceClient
+    @State private var busy = false
+
+    var body: some View {
+        let l = client.live
+        let idx = l?.index ?? 0
+        let thr = l?.thr ?? client.config?.thresholdIndex ?? 0
+        let calibrated = l?.calib.calibrated ?? false
+        Card(title: "Messdetails", systemImage: "stethoscope", tint: .teal) {
+            KeyValueRow(key: "Messwert", value: String(format: "%.2f×", idx), systemImage: "waveform.path")
+            KeyValueRow(key: "Auslöse-Schwelle", value: thr > 0 ? String(format: "%.2f×", thr) : "–", systemImage: "line.horizontal.3.decrease")
+            KeyValueRow(key: "Kalibriert", value: calibrated ? "ja" : "nein (automatisch)", systemImage: "scope")
+            if let n = l?.autoRecal, n > 0 {
+                KeyValueRow(key: "Selbst nachkalibriert", value: "\(n)×", systemImage: "arrow.triangle.2.circlepath")
+            }
+            Text("Leerer Raum ≈ 1,0×. Ab der Schwelle gilt es als Bewegung. Meldet der Sensor dauernd Bewegung, obwohl niemand da ist: Raum verlassen und kalibrieren, Empfindlichkeit oder Reichweite senken, und Ventilatoren, Haustiere oder Vorhänge im Luftzug prüfen.")
+                .font(.caption2).foregroundStyle(.secondary)
+            Button {
+                busy = true
+                Task {
+                    _ = await client.command("calibrate", seconds: 20)
+                    busy = false
+                }
+            } label: {
+                Label(busy ? "Startet …" : "Leeren Raum kalibrieren (20 s)", systemImage: "scope")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.teal)
+            .disabled(busy || (l?.calib.active ?? false))
+            if l?.calib.active == true {
+                ProgressView(value: l?.calib.progress ?? 0) { Text("Kalibriere – bitte Raum verlassen").font(.caption) }
             }
         }
     }

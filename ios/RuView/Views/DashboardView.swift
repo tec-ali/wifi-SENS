@@ -327,7 +327,7 @@ struct VitalsCard: View {
         let hrOK = (v?.heartConf ?? 0) > 0.1 && (v?.heartBpm ?? 0) > 0
         let brOK = (v?.breathConf ?? 0) > 0.1 && (v?.breathBpm ?? 0) > 0
         GlassCard(title: "Vitalwerte", systemImage: "waveform.path.ecg", tint: .pink) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 vital(icon: AnyView(BeatingHeart(bpm: v?.heartBpm ?? 60, active: hrOK, size: 30)),
                       value: hrOK ? v!.heartBpm : nil, label: "Herzschlag", conf: v?.heartConf ?? 0,
                       history: client.heartHistory, tint: .red, note: "experimentell")
@@ -349,12 +349,20 @@ struct VitalsCard: View {
                 Spacer()
             }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value.map { "\(Int($0.rounded()))" } ?? "–")
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .contentTransition(.numericText(value: value ?? 0))
-                Text("/min").font(.caption).foregroundStyle(.secondary)
+                if let value {
+                    Text("\(Int(value.rounded()))")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .contentTransition(.numericText(value: value))
+                    Text("/min").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("--")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
             }
-            Text(label + (note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
+            .frame(height: 44, alignment: .bottomLeading)
+            Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            Text(note ?? " ").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
             ConfidenceBar(value: conf)
             Chart(history.suffix(120)) { p in
                 LineMark(x: .value("Zeit", p.date), y: .value(label, p.value))
