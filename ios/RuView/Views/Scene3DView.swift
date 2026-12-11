@@ -588,13 +588,13 @@ struct MiniRoom: View {
     /// Menschliche Proportionen: Kopf ≈ 1/7.5 der Körpergröße, Hüfte auf halber Höhe
     static func stickFigure(x: CGFloat, ground: CGFloat, height h: CGFloat,
                             phase: Double, walking: Bool, breath: Double) -> Path {
-        let headR = h * 0.065
-        let hipY = ground - h * 0.50 - (walking ? abs(sin(phase)) * h * 0.02 : 0)
-        let shoulderY = ground - h * 0.80 - CGFloat(breath) * h * 0.006
-        let neckY = ground - h * 0.85
-        let sw = walking ? 0.5 : 0.0
-        let s = sin(phase)
-        let thigh = h * 0.25, shin = h * 0.25, upper = h * 0.17, fore = h * 0.16
+        let headR = h * 0.075
+        let s = sin(phase), c = cos(phase)
+        let bob: CGFloat = walking ? CGFloat(abs(c)) * h * 0.02 : 0
+        let hipY = ground - h * 0.50 - bob
+        let shoulderY = ground - h * 0.80 - CGFloat(breath) * h * 0.006 - bob
+        let neckY = ground - h * 0.84 - bob
+        let thigh = h * 0.25, shin = h * 0.25, upper = h * 0.18, fore = h * 0.17
 
         func pt(_ from: CGPoint, _ len: CGFloat, _ angle: Double) -> CGPoint {
             CGPoint(x: from.x + len * CGFloat(sin(angle)), y: from.y + len * CGFloat(cos(angle)))
@@ -605,20 +605,17 @@ struct MiniRoom: View {
         // Rumpf + Kopf
         p.move(to: hip); p.addLine(to: CGPoint(x: x, y: neckY))
         p.addEllipse(in: CGRect(x: x - headR, y: neckY - headR * 2.1, width: headR * 2, height: headR * 2))
-        // Beine (vorne/hinten), Knie beugt sich beim Zurückschwingen
         for side in [1.0, -1.0] {
-            let a = sw * s * side + (walking ? 0 : 0.08 * side)
-            let knee = pt(hip, thigh, a)
-            let bend = walking ? max(0, -s * side) * 0.7 : 0
-            let foot = pt(knee, shin, a - bend)
-            p.move(to: hip); p.addLine(to: knee); p.addLine(to: foot)
-        }
-        // Arme gegengleich
-        for side in [1.0, -1.0] {
-            let a = -sw * 0.8 * s * side + 0.12 * side
-            let elbow = pt(sh, upper, a)
-            let hand = pt(elbow, fore, a + (walking ? 0.5 : 0.15))
-            p.move(to: sh); p.addLine(to: elbow); p.addLine(to: hand)
+            // Bein: beim Vorschwingen beugt sich das Knie
+            let la = walking ? 0.45 * s * side : 0.13 * side
+            let bend = walking ? 0.7 * max(0, c * side) : 0
+            let knee = pt(hip, thigh, la)
+            p.move(to: hip); p.addLine(to: knee); p.addLine(to: pt(knee, shin, la - bend))
+            // Arm: schwingt gegengleich zum Bein
+            let aa = walking ? -0.45 * s * side : 0.22 * side
+            let ab = walking ? 0.35 + 0.3 * max(0, -s * side) : 0.05 * side
+            let elbow = pt(sh, upper, aa)
+            p.move(to: sh); p.addLine(to: elbow); p.addLine(to: pt(elbow, fore, aa + ab))
         }
         return p
     }
