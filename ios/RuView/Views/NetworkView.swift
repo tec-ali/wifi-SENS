@@ -42,6 +42,9 @@ struct NetworkView: View {
                     KeyValueRow(key: L("Packet loss"), value: String(format: "%.1f %%", n.gwLossPct), systemImage: "exclamationmark.arrow.triangle.2.circlepath")
                     KeyValueRow(key: L("App ↔ sensor"), value: client.espLatencyMs.map { String(format: "%.0f ms", $0) } ?? "–", systemImage: "iphone.radiowaves.left.and.right")
                     KeyValueRow(key: "Push (ntfy)", value: n.ntfyOk ? "OK" : L("inactive / error"), systemImage: "bell.badge")
+                    if !n.ntfyOk, let e = n.ntfyErr, !e.isEmpty {
+                        KeyValueRow(key: L("Push error"), value: e, systemImage: "exclamationmark.triangle")
+                    }
                 }
             }
 

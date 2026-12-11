@@ -7,6 +7,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "esp_http_client.h"
+#include "esp_heap_caps.h"
 #include "esp_crt_bundle.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -77,7 +78,10 @@ static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char 
         .timeout_ms = 8000,
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
+    size_t heap_before = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    size_t block_before = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
     esp_http_client_handle_t h = esp_http_client_init(&c);
+    if (!h) return false;
     esp_http_client_set_header(h, "Title", title);
     esp_http_client_set_header(h, "Tags", tags);
     esp_http_client_set_header(h, "Priority", "high");
@@ -86,9 +90,16 @@ static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char 
     int status = esp_http_client_get_status_code(h);
     esp_http_client_cleanup(h);
     bool ok = err == ESP_OK && status >= 200 && status < 300;
-    if (!ok) ESP_LOGW(TAG, "ntfy failed: %s / %d", esp_err_to_name(err), status);
+    char why[64] = "";
+    if (!ok) {
+        if (err != ESP_OK) snprintf(why, sizeof(why), "%s (heap %u/%u KB)", esp_err_to_name(err),
+                                    (unsigned)(heap_before / 1024), (unsigned)(block_before / 1024));
+        else snprintf(why, sizeof(why), "HTTP %d", status);
+        ESP_LOGW(TAG, "ntfy failed: %s", why);
+    }
     ruview_state_t *st = state_lock();
     st->ntfy_ok = ok;
+    strlcpy(st->ntfy_err, why, sizeof(st->ntfy_err));
     state_unlock();
     return ok;
 }

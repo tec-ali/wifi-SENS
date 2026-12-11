@@ -65,6 +65,7 @@ typedef struct {
     bool     internet_ok;
     int      internet_ms;
     bool     ntfy_ok;
+    char     ntfy_err[64];   /* last push error, empty when OK */
 } ruview_state_t;
 
 void state_init(void);
