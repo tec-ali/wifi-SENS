@@ -5,6 +5,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case system, en, de
     var id: String { rawValue }
 
+    /// Shown in the language's own name so everyone finds theirs.
     var title: String {
         switch self {
         case .system: return L("System")
@@ -12,23 +13,37 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .de: return "Deutsch"
         }
     }
+
+    var flag: String {
+        switch self {
+        case .system: return "⚙️"
+        case .en: return "🇬🇧"
+        case .de: return "🇩🇪"
+        }
+    }
 }
 
 enum Lang {
     static let storageKey = "app.language"
+    static let supported = ["en", "de"]
 
-    /// Read on every call so a change in Settings applies immediately.
-    static var isGerman: Bool {
-        switch UserDefaults.standard.string(forKey: storageKey) ?? AppLanguage.system.rawValue {
-        case AppLanguage.de.rawValue: return true
-        case AppLanguage.en.rawValue: return false
-        default: return (Locale.preferredLanguages.first ?? "en").hasPrefix("de")
+    /// Resolved language code; read on every call so a change in Settings applies immediately.
+    static var code: String {
+        let pref = UserDefaults.standard.string(forKey: storageKey) ?? AppLanguage.system.rawValue
+        if pref != AppLanguage.system.rawValue, supported.contains(pref) { return pref }
+        for l in Locale.preferredLanguages {
+            let c = String(l.prefix(2))
+            if supported.contains(c) { return c }
         }
+        return "en"
     }
 
-    /// Language code that is also sent to the sensors (for push messages).
-    static var code: String { isGerman ? "de" : "en" }
-    static var locale: Locale { Locale(identifier: isGerman ? "de_DE" : "en_US") }
+    static var isGerman: Bool { code == "de" }
+
+    /// Language for texts the sensor sends itself.
+    static var sensorCode: String { code }
+
+    static var locale: Locale { Locale(identifier: code) }
 }
 
 /// Translates an English UI text into the selected language.

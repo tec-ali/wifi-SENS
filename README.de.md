@@ -30,6 +30,7 @@ ios/        SwiftUI-App (XcodeGen-Projekt)
 | Animierte Übersicht, Menü, Karten verschieben/ausblenden | ✅ | |
 | 3D-Live-Ansicht & Kopplung zweier Sensoren (ESP-NOW) | ✅ | ✅ |
 | App auf Deutsch oder Englisch (*Einstellungen → Sprache*) | ✅ | Push-Texte in derselben Sprache |
+| Einführung beim ersten Start | ✅ | |
 
 ## 1. Dateien holen
 
@@ -183,4 +184,4 @@ nahe am Sensor, und die App zeigt sie nur bei ausreichender Signalsicherheit an.
 
 ## Credits
 
-Entwickelt von **[tec-ali](https://github.com/tec-ali)**.
+Entwickelt von **[tec-ali](https://github.com/tec-ali)** · [tecali.de](https://tecali.de)

@@ -31,6 +31,7 @@ tools/      Flash scripts
 | Animated overview, menu, reorder/hide cards | ✅ | |
 | 3D live view & pairing of two sensors (ESP-NOW) | ✅ | ✅ |
 | App in English or German (*Settings → Language*) | ✅ | push texts in the same language |
+| Welcome tour on first launch | ✅ | |
 
 ## 1. Get the files
 
@@ -188,4 +189,4 @@ close to the sensor, and the app only shows it when the signal confidence is hig
 
 ## Credits
 
-Created by **[tec-ali](https://github.com/tec-ali)**.
+Created by **[tec-ali](https://github.com/tec-ali)** · [tecali.de](https://tecali.de)

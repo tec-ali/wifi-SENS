@@ -302,7 +302,7 @@ final class DeviceClient: ObservableObject, Identifiable {
             let c: DeviceConfig = try await request("api/config")
             config = c
             learn(from: c)
-            if let l = c.lang, l != Lang.code { await syncLanguage() }
+            if let l = c.lang, l != Lang.sensorCode { await syncLanguage() }
         } catch { }
     }
 
@@ -338,7 +338,7 @@ final class DeviceClient: ObservableObject, Identifiable {
 
     /// Tells the sensor which language to use for push messages (firmware 1.4+).
     func syncLanguage() async {
-        guard isConnected, let body = try? JSONSerialization.data(withJSONObject: ["lang": Lang.code]) else { return }
+        guard isConnected, let body = try? JSONSerialization.data(withJSONObject: ["lang": Lang.sensorCode]) else { return }
         if let n: DeviceConfig = try? await request("api/config", method: "POST", body: body) {
             config = n
         }

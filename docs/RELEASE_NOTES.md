@@ -24,6 +24,8 @@
 - **English & German:** the whole app is now in English, with an in-app switch (*Settings → Language*: System / English / Deutsch).
 - The sensors follow the app language for push messages, status texts and the setup page messages (firmware 1.4).
 - Repository, code comments and guide are now in English; the German guide is kept as `Anleitung.md`.
+- **Introduction:** a short welcome tour on first launch (language choice, how it works, features). You can open it again under *Settings → Help → Show introduction*.
+- **Credits:** *Settings → Credits* – made by tec-ali, with links to tecali.de and GitHub.
 
 ### New in 1.3.1
 - **No more constant motion:** if a sensor reports motion continuously for 3 minutes, it recalibrates itself automatically (e.g. after the router was moved or because of a fan).
@@ -48,4 +50,4 @@ push while the app is closed via ntfy · LED control, calibration, restart · ne
 internet info · power consumption (estimated or measured with an INA219)
 
 ---
-Created by **[tec-ali](https://github.com/tec-ali)**
+Created by **[tec-ali](https://github.com/tec-ali)** · [tecali.de](https://tecali.de)

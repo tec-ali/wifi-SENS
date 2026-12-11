@@ -8,12 +8,13 @@ struct SettingsView: View {
     @AppStorage("notifySound") private var notifySound = true
     @AppStorage("notifyCooldown") private var notifyCooldown = 30.0
     @AppStorage(Lang.storageKey) private var language = AppLanguage.system.rawValue
+    @State private var showIntro = false
 
     var body: some View {
         Form {
             Section {
                 Picker(selection: $language) {
-                    ForEach(AppLanguage.allCases) { Text($0.title).tag($0.rawValue) }
+                    ForEach(AppLanguage.allCases) { Text("\($0.flag)  \($0.title)").tag($0.rawValue) }
                 } label: {
                     Label(L("App language"), systemImage: "globe")
                 }
@@ -125,6 +126,7 @@ struct SettingsView: View {
 
             Section(L("Help")) {
                 NavigationLink { HelpView() } label: { Label(L("Guide & tips"), systemImage: "questionmark.circle") }
+                Button { showIntro = true } label: { Label(L("Show introduction"), systemImage: "sparkles") }
                 KeyValueRow(key: L("App version"), value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
             }
             Section(L("Credits")) {
@@ -132,6 +134,7 @@ struct SettingsView: View {
             }
         }
         .navigationTitle(L("Settings"))
+        .fullScreenCover(isPresented: $showIntro) { OnboardingView { showIntro = false } }
         .sensorToolbar()
         .task {
             if client.config == nil { await client.loadConfig() }
@@ -168,6 +171,9 @@ struct CreditsView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+        Link(destination: TecAli.website) {
+            Label(L("Visit tecali.de"), systemImage: "globe")
+        }
         Link(destination: URL(string: "https://github.com/tec-ali")!) {
             Label("github.com/tec-ali", systemImage: "link")
         }
