@@ -294,6 +294,10 @@ final class DeviceClient: ObservableObject, Identifiable {
         if !c.deviceName.isEmpty { d.name = c.deviceName }
         d.ntfyTopic = c.ntfyTopic
         if !c.ntfyServer.isEmpty { d.ntfyServer = c.ntfyServer }
+        if !c.ntfyTopic.isEmpty {
+            UserDefaults.standard.set(c.ntfyTopic, forKey: "ntfy.lastTopic")
+            UserDefaults.standard.set(d.ntfyServer, forKey: "ntfy.lastServer")
+        }
         if d != device { device = d }
     }
 
@@ -304,9 +308,14 @@ final class DeviceClient: ObservableObject, Identifiable {
             // A full flash (merged .bin) erases the sensor's settings. If the sensor
             // lost its ntfy topic but the app still knows it, write it back so push
             // notifications and remote access keep working without any user action.
-            if c.ntfyTopic.isEmpty && !device.ntfyTopic.isEmpty {
-                let fields: [String: Any] = ["ntfy_topic": device.ntfyTopic,
-                                             "ntfy_server": device.ntfyServer,
+            // Also covers a sensor that was reset and paired again as a new entry:
+            // then the topic last used in this app is taken.
+            let ud = UserDefaults.standard
+            let topic = device.ntfyTopic.isEmpty ? (ud.string(forKey: "ntfy.lastTopic") ?? "") : device.ntfyTopic
+            let server = device.ntfyTopic.isEmpty ? (ud.string(forKey: "ntfy.lastServer") ?? device.ntfyServer) : device.ntfyServer
+            if c.ntfyTopic.isEmpty && !topic.isEmpty {
+                let fields: [String: Any] = ["ntfy_topic": topic,
+                                             "ntfy_server": server,
                                              "remote_enabled": true]
                 if await patchConfig(fields) {
                     toast = L("Push & remote access restored")

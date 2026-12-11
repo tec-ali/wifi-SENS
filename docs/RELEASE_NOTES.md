@@ -29,6 +29,7 @@ Flash only **ruview-c6-app.bin** at address **0x10000**. This keeps the sensor's
 - Far fewer ntfy messages: status for remote access every 30 min by default, motion/clear status at most every 10 min, alert cooldown 5 min by default. ntfy.sh allows about 250 messages per day per internet connection
 - On "HTTP 429" (limit reached) the sensor pauses status uploads for an hour so motion alerts still get through
 - Missing ntfy topic is shown as a push error
+- App: a reset sensor that is paired again gets the last ntfy topic automatically, so push keeps working after every update
 
 ### New in 1.4.3
 
