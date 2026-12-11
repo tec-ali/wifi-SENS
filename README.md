@@ -1,56 +1,61 @@
-# wifi-SENS – RuView für ESP32-C6 + iOS-App
+# wifi-SENS – RuView for ESP32-C6 + iOS app
 
-WLAN-Sensing nach dem RuView-Prinzip: Ein **ESP32-C6** misst die Kanalinformationen
-(CSI) deines WLANs und erkennt daraus **Bewegung, Anwesenheit, Atemfrequenz** und
-(experimentell) **Herzfrequenz**. Die **iOS-App** zeigt alles live an und steuert den Sensor.
+🇩🇪 [Deutsche Version](README.de.md)
+
+WiFi sensing based on the RuView idea: an **ESP32-C6** measures the channel state information
+(CSI) of your WiFi and uses it to detect **motion, presence, breathing rate** and
+(experimentally) **heart rate**. The **iOS app** shows everything live and controls the sensor.
 
 ```
-firmware/   ESP-IDF-Projekt für den ESP32-C6
-ios/        SwiftUI-App (XcodeGen-Projekt)
-.github/    Automatischer Build von .ipa + Firmware
+firmware/   ESP-IDF project for the ESP32-C6
+ios/        SwiftUI app (XcodeGen project)
+.github/    Automatic build of the .ipa + firmware
+tools/      Flash scripts
 ```
 
-## Funktionen
+## Features
 
 | | App | Sensor |
 |---|---|---|
-| Herzschlag & Atmung pro Minute (mit Sicherheitsanzeige) | ✅ | Berechnung auf dem ESP |
-| Einstellbare Reichweite (0,5–10 m) & Empfindlichkeit | ✅ | ✅ |
-| Bewegungsanzeige: Status, Verlauf, CSI-Wasserfall, Ereignisliste | ✅ | |
-| Benachrichtigung „Bewegung erkannt“ (App) | ✅ | |
-| Push auch bei geschlossener App (über ntfy) | ✅ | ✅ |
-| Steuerung: LED, Helligkeit, Sensor finden, Kalibrierung, Neustart, Reset | ✅ | ✅ |
-| Netzwerk-Infos: SSID, Signal, Kanal, IP, Gateway, DNS, Ping, Paketverlust, Internet, öffentliche IP | ✅ | ✅ |
-| Stromverbrauch: Leistung, Strom, Spannung, Energie, Hochrechnung | ✅ | geschätzt oder per INA219 gemessen |
-| WLAN-Kopplung per Bluetooth (oder Setup-Hotspot) | ✅ | ✅ |
-| Mehrere Sensoren (z. B. „Oben“ und „Unten“) mit Haus-Übersicht | ✅ | |
-| Fernzugriff: Bewegung & Werte auch unterwegs sehen | ✅ | sendet Status über ntfy |
-| Animierte Übersicht, Menü, Karten verschieben/ausblenden | ✅ | |
+| Heart rate & breaths per minute (with confidence) | ✅ | computed on the ESP |
+| Adjustable range (0.5–10 m) & sensitivity | ✅ | ✅ |
+| Motion: status, history, CSI waterfall, event list, measurement details | ✅ | |
+| "Motion detected" notification (app) | ✅ | |
+| Push even when the app is closed (via ntfy) | ✅ | ✅ |
+| Control: LED, brightness, find sensor, calibration, restart, reset | ✅ | ✅ |
+| Network info: SSID, signal, channel, IP, gateway, DNS, ping, packet loss, internet, public IP | ✅ | ✅ |
+| Power: power, current, voltage, energy, daily projection | ✅ | estimated or measured with an INA219 |
+| WiFi setup via Bluetooth (or setup hotspot) | ✅ | ✅ |
+| Multiple sensors (e.g. "Upstairs" and "Downstairs") with a house overview | ✅ | |
+| Remote access: see motion and values while away | ✅ | sends status via ntfy |
+| Animated overview, menu, reorder/hide cards | ✅ | |
+| 3D live view & pairing of two sensors (ESP-NOW) | ✅ | ✅ |
+| App in English or German (*Settings → Language*) | ✅ | push texts in the same language |
 
-## 1. Dateien holen
+## 1. Get the files
 
-**Releases** (rechts auf der Repo-Seite) → neueste Version. Dort liegen:
-`RuView.ipa`, `ruview-c6-full.bin`, `flash.bat`, `flash.sh`, `Anleitung.md` und Einzeldateien.
+**Releases** (right side of the repo page) → latest version. It contains
+`RuView.ipa`, `ruview-c6-full.bin`, `flash.bat`, `flash.sh`, `Guide.md` (English), `Anleitung.md` (German) and the individual binaries.
 
-Jeder Push baut außerdem automatisch (Repo → **Actions** → „Build RuView“ → **Artifacts**).
-Ein neues Release entsteht mit einem Tag: `git tag v1.2.0 && git push origin v1.2.0`.
+Every push is also built automatically (repo → **Actions** → "Build RuView" → **Artifacts**).
+A new release is created by a tag: `git tag v1.4.0 && git push origin v1.4.0`.
 
-## 2. Firmware auf den ESP32-C6 flashen
+## 2. Flash the firmware to the ESP32-C6
 
-**Am einfachsten im Browser (Chrome/Edge):** <https://espressif.github.io/esptool-js/>
-→ *Connect* → Datei `ruview-c6-full.bin` an Adresse **0x0** → *Program*.
+**Easiest in the browser (Chrome/Edge):** <https://espressif.github.io/esptool-js/>
+→ *Connect* → file `ruview-c6-full.bin` at address **0x0** → *Program*.
 
-**Oder mit dem Skript aus dem Release:** `flash.bat` (Windows) bzw. `./flash.sh` (Mac/Linux),
-neben `ruview-c6-full.bin` legen und starten (Python 3 muss installiert sein).
+**Or with the script from the release:** put `flash.bat` (Windows) or `./flash.sh` (Mac/Linux)
+next to `ruview-c6-full.bin` and run it (Python 3 required).
 
-**Oder per Kommandozeile:**
+**Or on the command line:**
 
 ```bash
 pip install esptool
 esptool.py --chip esp32c6 -b 460800 write_flash 0x0 ruview-c6-full.bin
 ```
 
-**Oder selbst bauen** (ESP-IDF ≥ 5.2):
+**Or build it yourself** (ESP-IDF ≥ 5.2):
 
 ```bash
 cd firmware
@@ -58,116 +63,125 @@ idf.py set-target esp32c6
 idf.py build flash monitor
 ```
 
-Optional kann man in `idf.py menuconfig` → *RuView C6* ein Standard-WLAN fest
-eintragen und den LED-GPIO ändern (Standard: GPIO 8 = RGB-LED auf dem DevKitC-1).
+Optionally, `idf.py menuconfig` → *RuView C6* lets you hard-code a default WiFi
+and change the LED GPIO (default: GPIO 8 = RGB LED on the DevKitC-1).
 
-## 3. IPA aufs iPhone installieren
+## 3. Install the IPA on your iPhone
 
-Die `.ipa` ist **unsigniert**. Signiere sie beim Installieren mit deiner Apple-ID:
+The `.ipa` is **unsigned**. Sign it with your Apple ID while installing:
 
-- **Sideloadly** (Windows/Mac) oder **AltStore**: `RuView.ipa` auswählen, Apple-ID eingeben, installieren.
-- Mit kostenloser Apple-ID muss die App alle 7 Tage neu signiert werden
-  (AltStore macht das automatisch). Mit bezahltem Entwicklerkonto gilt sie 1 Jahr.
-- Danach auf dem iPhone: *Einstellungen → Allgemein → VPN & Geräteverwaltung* → Entwickler vertrauen.
-- Ab iOS 16: *Einstellungen → Datenschutz & Sicherheit → Entwicklermodus* aktivieren.
+- **Sideloadly** (Windows/Mac) or **AltStore**: choose `RuView.ipa`, enter your Apple ID, install.
+- With a free Apple ID the app has to be re-signed every 7 days
+  (AltStore does this automatically). With a paid developer account it lasts 1 year.
+- Then on the iPhone: *Settings → General → VPN & Device Management* → trust the developer.
+- iOS 16 and later: enable *Settings → Privacy & Security → Developer Mode*.
 
-Alternativ mit Xcode auf einem Mac: `brew install xcodegen && cd ios && xcodegen generate`,
-`RuView.xcodeproj` öffnen, eigenes Team auswählen, auf das iPhone ausführen.
+Alternatively with Xcode on a Mac: `brew install xcodegen && cd ios && xcodegen generate`,
+open `RuView.xcodeproj`, select your team, run on the iPhone.
 
-## 4. Einrichtung (Kopplung mit deinem WLAN)
+## 4. Setup (connecting to your WiFi)
 
-**Per Bluetooth (empfohlen):**
+**Via Bluetooth (recommended):**
 
-1. ESP32-C6 mit Strom versorgen (die LED blinkt blau).
-2. App öffnen → **Neuen Sensor per Bluetooth koppeln** → Bluetooth erlauben → Sensor `RuView-XXXX` antippen.
-3. Die App zeigt die WLAN-Netze, die der Sensor sieht → dein **2,4-GHz**-WLAN wählen → Passwort → **Verbinden**.
-4. Der Sensor verbindet sich und meldet seine IP → **Sensor verwenden**. Fertig.
-5. Den Zugriff auf das lokale Netzwerk und die Mitteilungen erlauben.
-6. **Raum verlassen** → *Steuerung → Leeren Raum kalibrieren*.
+1. Power the ESP32-C6 (the LED blinks blue).
+2. Open the app → **Pair a new sensor via Bluetooth** → allow Bluetooth → tap the sensor `RuView-XXXX`.
+3. The app lists the WiFi networks the sensor can see → choose your **2.4 GHz** WiFi → password → **Connect**.
+4. The sensor connects and reports its IP → **Use sensor**. Done.
+5. Allow local network access and notifications.
+6. **Leave the room** → *Control → Calibrate empty room*.
 
-Bluetooth ist aus Sicherheitsgründen nur **in den ersten 5 Minuten nach dem Einschalten** und im
-Setup-Modus aktiv. Zum erneuten Koppeln (z. B. bei einem neuen Router) den Sensor kurz vom Strom trennen.
+For security, Bluetooth is only active **during the first 5 minutes after power-on** and in
+setup mode. To pair again (e.g. with a new router), unplug the sensor briefly.
 
-**Alternativ über den Setup-Hotspot:** iPhone mit `RuView-Setup-XXXX` (Passwort `ruview1234`) verbinden →
-App → *Setup-Hotspot (192.168.4.1) einrichten* oder im Browser `http://192.168.4.1` öffnen.
+**Alternatively via the setup hotspot:** connect the iPhone to `RuView-Setup-XXXX` (password `ruview1234`) →
+app → *Set up via setup hotspot (192.168.4.1)*, or open `http://192.168.4.1` in a browser.
 
-## Aufstellung & Tipps
+## Placement & tips
 
-- Der Sensor nutzt die Ping-Antworten deines Routers. Am besten liegt der überwachte Bereich
-  **zwischen Router und Sensor**.
-- Für Atmung und Herzschlag sollte die Person **ruhig sitzen oder liegen**, 0,5–2 m vom Sensor entfernt.
-  Bei Bewegung werden die Vitalwerte pausiert.
-- **Reichweite** und **Empfindlichkeit** bestimmen die Auslöseschwelle. Bei vielen Fehlalarmen beide
-  senken und neu kalibrieren.
-- Ventilatoren, Vorhänge im Luftzug oder Haustiere erzeugen ebenfalls Bewegung.
+- The sensor uses your router's ping replies. Ideally the monitored area is
+  **between the router and the sensor**.
+- For breathing and heart rate, the person should **sit or lie still**, 0.5–2 m from the sensor.
+  Vitals are paused while there is motion.
+- **Range** and **sensitivity** set the trigger threshold. If you get many false alarms, lower both
+  and recalibrate.
+- Fans, curtains in a draft or pets also create motion.
 
-## Mehrere Sensoren & Fernzugriff
+## Constant "motion"? (since 1.3.1)
 
-- Weitere Sensoren über **Menü (☰) → Sensoren & Fernzugriff → Sensor hinzufügen**. Den Namen
-  (z. B. „Oben“) stellst du dort ein. Oben in jedem Tab wechselst du zwischen den Sensoren,
-  die Karte **Zuhause** zeigt alle gleichzeitig.
-- **Fernzugriff einrichten** (einmal, im Heimnetz): Menü → *Sensoren & Fernzugriff* → *Fernzugriff einrichten*.
-  Die App erzeugt ein geheimes Thema und überträgt es auf alle Sensoren. Diese senden ihren
-  Status dann bei Bewegung und alle 10 Minuten an `ntfy.sh/<thema>-status`. Unterwegs liest die App
-  ihn von dort. Oben steht dann „Fernzugriff · Stand: vor X Min“.
-- Steuern (LED, Kalibrieren, Einstellungen) geht nur im Heimnetz.
+On the *Motion* tab, the **Measurement details** card shows the current reading and the trigger threshold
+(about 1.0× in an empty room). If a sensor reports motion continuously for 3 minutes, it recalibrates itself automatically.
 
-## 3D-Ansicht & Sensoren koppeln (ab 1.3)
+## Multiple sensors & remote access
 
-- **3D-Live-Ansicht** (Übersicht → Karte *3D-Live-Ansicht* oder Menü ☰): Der Raum wird in 3D gezeigt und lässt sich
-  mit den Fingern drehen und zoomen. Die Figur wird aus echten Messwerten gesteuert:
-  - Sie leuchtet, wenn jemand anwesend ist, sonst erscheint sie als „Geist“.
-  - Sie geht, wenn Bewegung erkannt wird.
-  - Ihre Farbe zeigt die Bewegungsstärke.
-  - Ihr Brustkorb hebt sich im gemessenen Atemrhythmus.
+- Add more sensors via **Menu (☰) → Sensors & remote access → Add sensor**. You set the name
+  (e.g. "Upstairs") there. At the top of every tab you can switch between sensors;
+  the **Home** card shows all of them at once.
+- **Set up remote access** (once, on your home network): Menu → *Sensors & remote access* → *Set up remote access*.
+  The app creates a secret topic and sends it to all sensors. They then send their status on motion
+  and every 10 minutes to `ntfy.sh/<topic>-status`. While you are away, the app reads it from there and shows
+  "Remote access · Updated X min ago".
+- Control (LED, calibration, settings) only works on your home network.
 
-  Ein ESP32 kann **keine echte Körperhaltung** erkennen. Die Figur ist deshalb eine Darstellung.
-- **Sensoren koppeln** (Menü → *Sensoren koppeln*): Zwei Sensoren senden sich über ESP-NOW etwa 25 Pakete pro Sekunde.
-  Jeder Sensor misst daran zusätzlich die CSI-Strecke zum anderen Sensor. Bewegung zählt, wenn eine der beiden
-  Strecken anschlägt; für die Vitalwerte wird die bessere Strecke genommen.
-  - Am genauesten ist es, wenn beide Sensoren **im selben Raum an gegenüberliegenden Seiten** stehen.
-  - Beide müssen im selben 2,4-GHz-WLAN sein, also auf demselben Kanal funken.
-  - Nach dem Koppeln den leeren Raum kalibrieren.
+## 3D view & pairing sensors (since 1.3)
 
-## Benachrichtigungen bei geschlossener App
+- **3D live view** (Overview → *3D live view* card, or Menu ☰): the room is shown in 3D and can be
+  rotated and zoomed with your fingers. The figure is driven by real measurements:
+  - it glows when someone is present, otherwise it appears as a "ghost";
+  - it walks when motion is detected;
+  - its color shows the motion level;
+  - its chest rises with the measured breathing rhythm.
 
-iOS beendet Hintergrundverbindungen nach kurzer Zeit, und echte Push-Mitteilungen bräuchten einen
-kostenpflichtigen Apple-Push-Server. Deshalb kann der Sensor selbst über **[ntfy](https://ntfy.sh)**
-pushen:
+  An ESP32 **cannot detect a real body pose**, so the figure is a visualization.
+- **Pair sensors** (Menu → *Pair sensors*): two sensors send each other about 25 packets per second via ESP-NOW.
+  Each sensor additionally measures the CSI link to the other sensor. Motion counts if either link
+  fires; vitals come from the better link.
+  - Best accuracy when both sensors are **in the same room, on opposite sides**.
+  - Both must be on the same 2.4 GHz WiFi, i.e. on the same channel.
+  - After pairing, calibrate the empty room.
 
-1. App **ntfy** aus dem App Store installieren und ein Thema abonnieren, z. B. `ruview-a8f3k2`.
-2. In RuView → *Einstellungen → Push (ntfy)* dasselbe Thema eintragen → speichern → *Push-Test senden*.
+## Language
 
-## Stromverbrauch
+*Settings → Language*: **System**, **English** or **Deutsch**. The switch applies immediately. The app also
+tells the sensors (firmware 1.4+), so ntfy push messages and status texts use the same language.
 
-Ohne Zusatzhardware **schätzt** die Firmware den Verbrauch aus Funkaktivität, Sendeleistung und LED
-(typisch ca. 0,4–0,5 W an 5 V). Für **echte Messwerte** ein **INA219-Modul** anschließen:
+## Notifications while the app is closed
+
+iOS ends background connections after a short time, and real push notifications would need a
+paid Apple push server. That's why the sensor itself can push via **[ntfy](https://ntfy.sh)**:
+
+1. Install the **ntfy** app from the App Store and subscribe to a topic, e.g. `ruview-a8f3k2`.
+2. In RuView → *Settings → Push (ntfy)* enter the same topic → save → *Send push test*.
+
+## Power consumption
+
+Without extra hardware the firmware **estimates** consumption from radio activity, transmit power and LED
+(typically about 0.4–0.5 W at 5 V). For **real measurements** connect an **INA219 module**:
 
 | INA219 | ESP32-C6 |
 |---|---|
 | VCC | 3V3 |
 | GND | GND |
-| SDA | GPIO 6 (einstellbar) |
-| SCL | GPIO 7 (einstellbar) |
-| VIN+ / VIN− | in die Versorgungsleitung des Sensors |
+| SDA | GPIO 6 (configurable) |
+| SCL | GPIO 7 (configurable) |
+| VIN+ / VIN− | in the sensor's supply line |
 
-Dann in der App *Einstellungen → Strommessung → INA219 verwenden* aktivieren.
+Then enable *Settings → Power measurement → Use INA219 power meter* in the app.
 
-## Sensor-API
+## Sensor API
 
-| Methode | Pfad | Beschreibung |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/` | Setup-/Statusseite |
-| GET | `/api/status` | Gerät, WLAN, Netzqualität |
-| GET/POST | `/api/config` | Einstellungen lesen/ändern (JSON, teilweise) |
-| GET | `/api/scan` | WLAN-Netze in der Nähe |
-| POST | `/api/wifi` | `{"ssid":"…","pass":"…"}` → speichern + Neustart |
+| GET | `/` | setup/status page |
+| GET | `/api/status` | device, WiFi, network quality |
+| GET/POST | `/api/config` | read/change settings (JSON, partial) |
+| GET | `/api/scan` | nearby WiFi networks |
+| POST | `/api/wifi` | `{"ssid":"…","pass":"…"}` → save + restart |
 | POST | `/api/command` | `{"cmd":"calibrate","seconds":15}` · `calibration_reset` · `identify` · `restart` · `reset_energy` · `test_notification` · `factory_reset` |
-| WS | `/ws` | Live-Daten 2×/s |
+| WS | `/ws` | live data twice per second |
 
-## Wichtiger Hinweis
+## Important
 
-Die Bewegungs- und Atemerkennung per WLAN-CSI funktioniert mit einem einzelnen ESP32 gut.
-Die **Herzfrequenz** aus WLAN-Amplituden ist **experimentell**: Sie gelingt nur bei ruhiger Person
-nahe am Sensor, und die App zeigt sie nur bei ausreichender Signalsicherheit an.
-**Das ist kein Medizinprodukt.**
+Motion and breathing detection via WiFi CSI works well with a single ESP32.
+**Heart rate** from WiFi amplitudes is **experimental**: it only works with a person sitting still
+close to the sensor, and the app only shows it when the signal confidence is high enough.
+**This is not a medical device.**

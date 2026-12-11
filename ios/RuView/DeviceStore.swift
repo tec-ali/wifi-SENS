@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// Verwaltet alle Sensoren (z. B. „Unten“ und „Oben“) und den ausgewählten Sensor.
+/// Manages all sensors (e.g. "Downstairs" and "Upstairs") and the selected sensor.
 @MainActor
 final class DeviceStore: ObservableObject {
     @Published private(set) var clients: [DeviceClient] = []
@@ -17,7 +17,7 @@ final class DeviceStore: ObservableObject {
            let list = try? JSONDecoder().decode([SensorDevice].self, from: data) {
             devices = list
         } else if let old = UserDefaults.standard.string(forKey: "deviceHost"), !old.isEmpty {
-            devices = [SensorDevice(name: "RuView", host: old)]   // Übernahme aus v1.1
+            devices = [SensorDevice(name: "RuView", host: old)]   // migration from v1.1
         }
         clients = devices.map(makeClient)
         if let s = UserDefaults.standard.string(forKey: "selectedSensor"), let id = UUID(uuidString: s),
@@ -73,11 +73,15 @@ final class DeviceStore: ObservableObject {
         withAnimation(.snappy) { selectedID = c.id }
     }
 
+    func syncLanguage() {
+        for c in clients { Task { await c.syncLanguage() } }
+    }
+
     func connectAll() {
         for c in clients where c.state == .disconnected { c.connect() }
     }
 
-    /// Gemeinsames ntfy-Thema aller Sensoren (falls schon eines gesetzt ist)
+    /// Shared ntfy topic of all sensors (if one is already set)
     var sharedTopic: String? {
         clients.map(\.device.ntfyTopic).first { !$0.isEmpty }
     }

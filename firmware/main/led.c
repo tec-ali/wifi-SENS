@@ -1,4 +1,4 @@
-/* WS2812-RGB-LED ueber RMT (ohne externe Komponente) */
+/* WS2812 RGB LED via RMT (no external component) */
 #include "led.h"
 #include <string.h>
 #include "driver/rmt_tx.h"
@@ -23,11 +23,11 @@ void led_init(void)
     rmt_tx_channel_config_t cc = {
         .gpio_num = CONFIG_RUVIEW_LED_GPIO,
         .clk_src = RMT_CLK_SRC_DEFAULT,
-        .resolution_hz = 10000000,          /* 0.1 us pro Tick */
+        .resolution_hz = 10000000,          /* 0.1 us per tick */
         .mem_block_symbols = 48,
         .trans_queue_depth = 2,
     };
-    if (rmt_new_tx_channel(&cc, &s_chan) != ESP_OK) { ESP_LOGW(TAG, "RMT nicht verfuegbar"); return; }
+    if (rmt_new_tx_channel(&cc, &s_chan) != ESP_OK) { ESP_LOGW(TAG, "RMT not available"); return; }
     rmt_bytes_encoder_config_t ec = {
         .bit0 = { .level0 = 1, .duration0 = 3, .level1 = 0, .duration1 = 9 },
         .bit1 = { .level0 = 1, .duration0 = 9, .level1 = 0, .duration1 = 3 },
@@ -46,7 +46,7 @@ static void set_rgb(uint8_t r, uint8_t g, uint8_t b)
     if (rmt_transmit(s_chan, s_enc, grb, sizeof(grb), &tc) == ESP_OK) {
         rmt_tx_wait_all_done(s_chan, 20);
     }
-    /* grobe Schaetzung: ~12 mA pro Farbkanal bei voller Helligkeit */
+    /* rough estimate: ~12 mA per color channel at full brightness */
     s_current_ma = (r + g + b) / 255.0f * 12.0f;
 }
 
@@ -66,7 +66,7 @@ void led_tick(void)
     float k = cfg.led_brightness / 100.0f;
 #define C(x) ((uint8_t)((x) * k))
 
-    if (now < s_identify_until) {               /* weiss blinken */
+    if (now < s_identify_until) {               /* blink white */
         if (s_tick % 4 < 2) set_rgb(255, 255, 255); else set_rgb(0, 0, 0);
         return;
     }
@@ -76,7 +76,7 @@ void led_tick(void)
     wifi_mgr_get_info(&wi);
     if (!wi.sta_connected) {
         if (wi.ap_active) { if (s_tick % 10 < 5) set_rgb(0, 0, C(255)); else set_rgb(0, 0, 0); }
-        else set_rgb(C(255), C(140), 0);         /* verbindet: gelb */
+        else set_rgb(C(255), C(140), 0);         /* connecting: yellow */
         return;
     }
     ruview_state_t st;

@@ -50,7 +50,7 @@ jobs:
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
-      - name: Build (unsigniert)
+      - name: Build (unsigned)
         working-directory: ios
         run: |
           set -o pipefail
@@ -94,7 +94,8 @@ jobs:
           cp dist/RuView-ipa/RuView.ipa release/
           cp dist/ruview-firmware-esp32c6/* release/
           cp tools/flash.sh tools/flash.bat release/
-          cp README.md release/Anleitung.md
+          cp README.md release/Guide.md
+          cp README.de.md release/Anleitung.md
           ls -la release
       - uses: softprops/action-gh-release@v2
         with:

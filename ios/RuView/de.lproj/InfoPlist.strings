@@ -1,0 +1,3 @@
+/* German permission texts */
+"NSBluetoothAlwaysUsageDescription" = "RuView nutzt Bluetooth, um neue Sensoren mit deinem WLAN zu koppeln.";
+"NSLocalNetworkUsageDescription" = "RuView verbindet sich mit deinen ESP32-C6-Sensoren im lokalen WLAN.";

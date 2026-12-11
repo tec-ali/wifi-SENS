@@ -29,8 +29,16 @@ struct RuViewApp: App {
 
 struct RootView: View {
     @EnvironmentObject var store: DeviceStore
+    @AppStorage(Lang.storageKey) private var language = AppLanguage.system.rawValue
 
     var body: some View {
+        content
+            .id(language)                       // rebuild all texts when the language changes
+            .environment(\.locale, Lang.locale)
+            .onChange(of: language) { _, _ in store.syncLanguage() }
+    }
+
+    @ViewBuilder private var content: some View {
         Group {
             if let client = store.selected {
                 MainTabs()
@@ -46,19 +54,25 @@ struct RootView: View {
 
 struct MainTabs: View {
     @EnvironmentObject var client: DeviceClient
+    @SceneStorage("tab") private var tab = 0
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             NavigationStack { DashboardView() }
-                .tabItem { Label("Übersicht", systemImage: "house.fill") }
+                .tabItem { Label(L("Overview"), systemImage: "house.fill") }
+                .tag(0)
             NavigationStack { MotionView() }
-                .tabItem { Label("Bewegung", systemImage: "figure.walk.motion") }
+                .tabItem { Label(L("Motion"), systemImage: "figure.walk.motion") }
+                .tag(1)
             NavigationStack { NetworkView() }
-                .tabItem { Label("Netzwerk", systemImage: "wifi") }
+                .tabItem { Label(L("Network"), systemImage: "wifi") }
+                .tag(2)
             NavigationStack { ControlView() }
-                .tabItem { Label("Steuerung", systemImage: "slider.horizontal.3") }
+                .tabItem { Label(L("Control"), systemImage: "slider.horizontal.3") }
+                .tag(3)
             NavigationStack { SettingsView().id(client.id) }
-                .tabItem { Label("Einstellungen", systemImage: "gearshape.fill") }
+                .tabItem { Label(L("Settings"), systemImage: "gearshape.fill") }
+                .tag(4)
         }
     }
 }
@@ -82,7 +96,7 @@ struct ToastView: View {
     }
 }
 
-/// Sensor-Auswahl in der Titelleiste (auf allen Tabs)
+/// Sensor picker in the title bar (on all tabs)
 struct SensorTitleMenu: View {
     @EnvironmentObject var store: DeviceStore
     @EnvironmentObject var client: DeviceClient
@@ -120,7 +134,7 @@ struct ModeIcon: View {
 }
 
 extension View {
-    /// Titelleiste mit Sensor-Auswahl
+    /// Title bar with sensor picker
     func sensorToolbar() -> some View {
         toolbar {
             ToolbarItem(placement: .principal) { SensorTitleMenu() }

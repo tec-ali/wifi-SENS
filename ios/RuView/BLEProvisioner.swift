@@ -1,7 +1,7 @@
 import Foundation
 import CoreBluetooth
 
-/// Koppelt einen RuView-Sensor per Bluetooth mit dem WLAN.
+/// Connects a RuView sensor to WiFi via Bluetooth.
 @MainActor
 final class BLEProvisioner: NSObject, ObservableObject {
     static let serviceUUID  = CBUUID(string: "7A3E0001-5E1B-4C5A-9F2D-52557669657E")
@@ -80,11 +80,11 @@ final class BLEProvisioner: NSObject, ObservableObject {
             central.scanForPeripherals(withServices: [Self.serviceUUID],
                                        options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
         case .poweredOff:
-            phase = .bluetoothUnavailable("Bluetooth ist ausgeschaltet.")
+            phase = .bluetoothUnavailable(L("Bluetooth is turned off."))
         case .unauthorized:
-            phase = .bluetoothUnavailable("Bluetooth-Zugriff nicht erlaubt (iOS-Einstellungen → RuView).")
+            phase = .bluetoothUnavailable(L("Bluetooth access not allowed (iOS Settings → RuView)."))
         case .unsupported:
-            phase = .bluetoothUnavailable("Bluetooth wird nicht unterstützt.")
+            phase = .bluetoothUnavailable(L("Bluetooth is not supported."))
         default:
             break
         }
@@ -111,12 +111,12 @@ final class BLEProvisioner: NSObject, ObservableObject {
     }
 
     func scanWiFi() {
-        send(["cmd": "scan"])
+        send(["cmd": "scan", "lang": Lang.code])
     }
 
     func connectWiFi(ssid: String, password: String) {
         phase = .wifiConnecting(ssid)
-        send(["cmd": "connect", "ssid": ssid, "pass": password])
+        send(["cmd": "connect", "ssid": ssid, "pass": password, "lang": Lang.code])
     }
 
     private func send(_ dict: [String: String]) {
@@ -134,7 +134,7 @@ final class BLEProvisioner: NSObject, ObservableObject {
             phase = .ready
         case "connecting": phase = .wifiConnecting(s.ssid)
         case "connected": if !s.ip.isEmpty { phase = .success(ip: s.ip) }
-        case "failed": phase = .failed(s.msg.isEmpty ? "Verbindung fehlgeschlagen" : s.msg)
+        case "failed": phase = .failed(s.msg.isEmpty ? L("Connection failed") : s.msg)
         default: if phase == .connecting { phase = .ready }
         }
     }
@@ -163,14 +163,14 @@ extension BLEProvisioner: CBCentralManagerDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        MainActor.assumeIsolated { self.phase = .failed("Bluetooth-Verbindung fehlgeschlagen") }
+        MainActor.assumeIsolated { self.phase = .failed(L("Bluetooth connection failed")) }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         MainActor.assumeIsolated {
             switch self.phase {
             case .success, .idle, .failed: break
-            default: self.phase = .failed("Bluetooth-Verbindung getrennt")
+            default: self.phase = .failed(L("Bluetooth connection lost"))
             }
         }
     }
@@ -179,7 +179,7 @@ extension BLEProvisioner: CBCentralManagerDelegate {
 extension BLEProvisioner: CBPeripheralDelegate {
     nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let svc = peripheral.services?.first(where: { $0.uuid == BLEProvisioner.serviceUUID }) else {
-            MainActor.assumeIsolated { self.phase = .failed("RuView-Dienst nicht gefunden") }
+            MainActor.assumeIsolated { self.phase = .failed(L("RuView service not found")) }
             return
         }
         peripheral.discoverCharacteristics([BLEProvisioner.ctrlUUID, BLEProvisioner.statusUUID, BLEProvisioner.networksUUID], for: svc)
@@ -196,7 +196,7 @@ extension BLEProvisioner: CBPeripheralDelegate {
                 }
             }
             guard self.ctrl != nil, let st = self.statusChar else {
-                self.phase = .failed("Sensor-Firmware zu alt – bitte aktualisieren")
+                self.phase = .failed(L("Sensor firmware too old – please update"))
                 return
             }
             peripheral.setNotifyValue(true, for: st)

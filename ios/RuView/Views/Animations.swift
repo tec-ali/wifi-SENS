@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Weicher, langsam fließender Hintergrund; färbt sich bei Bewegung rötlich.
+/// Soft, slowly flowing background; turns reddish on motion.
 struct AnimatedBackground: View {
     var alert: Bool
 
@@ -33,7 +33,7 @@ struct AnimatedBackground: View {
     }
 }
 
-/// Radar-Wellen, die bei Bewegung nach außen laufen
+/// Radar waves running outwards on motion
 struct RadarPulse: View {
     var active: Bool
     var color: Color
@@ -54,7 +54,7 @@ struct RadarPulse: View {
     }
 }
 
-/// Herz, das im gemessenen Takt schlägt
+/// Heart beating at the measured rate
 struct BeatingHeart: View {
     var bpm: Double
     var active: Bool
@@ -74,7 +74,7 @@ struct BeatingHeart: View {
     }
 }
 
-/// Kreis, der im Atemrhythmus wächst und schrumpft
+/// Circle that grows and shrinks with the breathing rhythm
 struct BreathingCircle: View {
     var bpm: Double
     var active: Bool
@@ -99,7 +99,7 @@ struct BreathingCircle: View {
     }
 }
 
-/// Pulsierender Statuspunkt
+/// Pulsing status dot
 struct StatusDot: View {
     var color: Color
     var pulsing: Bool
@@ -118,7 +118,7 @@ struct StatusDot: View {
     }
 }
 
-/// Glas-Karte mit sanftem Einblenden
+/// Glass card with a soft fade-in
 struct GlassCard<Content: View>: View {
     var title: String?
     var systemImage: String?

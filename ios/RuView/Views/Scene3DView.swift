@@ -2,21 +2,21 @@ import SwiftUI
 import SceneKit
 import UIKit
 
-// MARK: - Eingangsdaten für die 3D-Szene
+// MARK: - Input data for the 3D scene
 
-/// Messwerte, aus denen die Darstellung berechnet wird (keine echte Körperhaltung!)
+/// Measurements the view is computed from (not a real body pose!)
 struct SceneInput: Equatable {
     var online = false
     var presence = false
     var motion = false
-    var level = 0.0            // 0…100, 50 = Schwelle
+    var level = 0.0            // 0…100, 50 = threshold
     var breathBpm = 0.0
     var breathOk = false
     var paired = false
     var partnerSeen = false
-    var ownLevel = 0.0         // Strecke Router ↔ dieser Sensor
-    var crossLevel = 0.0       // Strecke Partner ↔ dieser Sensor
-    var theirLevel = 0.0       // Was der Partner misst
+    var ownLevel = 0.0         // link router ↔ this sensor
+    var crossLevel = 0.0       // link partner ↔ this sensor
+    var theirLevel = 0.0       // what the partner measures
     var amp: [Int] = []
 
     init() {}
@@ -43,7 +43,7 @@ struct SceneInput: Equatable {
         amp = l.csi.amp
     }
 
-    /// Geschätzte Position zwischen den Sensoren: -1 = bei diesem Sensor, +1 = beim Partner
+    /// Estimated position between the sensors: -1 = at this sensor, +1 = at the partner
     var side: Double {
         guard paired, partnerSeen else { return 0 }
         let a = ownLevel + 1, b = theirLevel + 1
@@ -51,7 +51,7 @@ struct SceneInput: Equatable {
     }
 }
 
-// MARK: - SceneKit-Controller
+// MARK: - SceneKit controller
 
 final class RoomScene: NSObject, SCNSceneRendererDelegate {
     let scene = SCNScene()
@@ -72,7 +72,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
     private let beam = SCNNode()
     private let label = SCNNode()
 
-    // Animationszustand (nur im Render-Thread benutzt)
+    // animation state (only used on the render thread)
     private var lastTime: TimeInterval = 0
     private var walkPhase = 0.0
     private var pathAngle = 0.0
@@ -96,7 +96,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         return input
     }
 
-    // MARK: Aufbau
+    // MARK: Setup
 
     private func build() {
         scene.background.contents = UIColor(red: 0.02, green: 0.03, blue: 0.07, alpha: 1)
@@ -127,7 +127,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         key.position = SCNVector3(0, 6, 3)
         scene.rootNode.addChildNode(key)
 
-        // Boden aus Kacheln (Farbe aus CSI-Amplituden)
+        // floor tiles (color from CSI amplitudes)
         let size: CGFloat = 0.5
         for r in 0..<rows {
             for c in 0..<cols {
@@ -144,7 +144,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
             }
         }
 
-        // Raumkanten
+        // room edges
         let frame = SCNNode(geometry: SCNBox(width: CGFloat(cols) * size, height: 2.6, length: CGFloat(rows) * size, chamferRadius: 0))
         let fm = SCNMaterial()
         fm.fillMode = .lines
@@ -154,14 +154,14 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         frame.position = SCNVector3(0, 1.3, 0)
         scene.rootNode.addChildNode(frame)
 
-        // Sensoren
+        // sensors
         setupSensor(sensorA, color: .systemCyan)
         sensorA.position = SCNVector3(-3.2, 1.0, -2.2)
         setupSensor(sensorB, color: .systemPurple)
         sensorB.position = SCNVector3(3.2, 1.0, -2.2)
         sensorB.isHidden = true
 
-        // Funkstrecke zwischen den Sensoren
+        // radio link between the sensors
         let cyl = SCNCylinder(radius: 0.015, height: 6.4)
         let bm = SCNMaterial()
         bm.lightingModel = .constant
@@ -232,7 +232,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         return SCNNode(geometry: s)
     }
 
-    /// Glied mit Drehpunkt oben; das Kapsel-Mesh hängt nach unten
+    /// Limb with its pivot at the top; the capsule mesh hangs down
     private func limb(length: CGFloat, radius: CGFloat) -> SCNNode {
         let pivot = SCNNode()
         let cap = SCNCapsule(capRadius: radius, height: length)
@@ -277,7 +277,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         hips.addChildNode(legL); hips.addChildNode(legR)
     }
 
-    // MARK: Animation pro Bild
+    // MARK: Per-frame animation
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         let inp = current()
@@ -289,19 +289,19 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         smoothLevel += (target - smoothLevel) * k
         smoothSide += (inp.side - smoothSide) * (1 - exp(-dt * 1.2))
 
-        // Sichtbarkeit: Geist, wenn niemand erkannt wird
+        // visibility: ghost when nobody is detected
         let targetOpacity = !inp.online ? 0.08 : (inp.presence || inp.motion ? 1.0 : 0.18)
         opacity += (targetOpacity - opacity) * k
         figure.opacity = CGFloat(opacity)
 
-        // Gehen, wenn Bewegung erkannt
+        // walk when motion is detected
         let activity = max(0, min(1, (smoothLevel - 25) / 60))
         let walking = inp.motion || activity > 0.45
         let speed = walking ? 0.6 + activity * 1.6 : 0
         walkPhase += dt * (walking ? 5 + activity * 4 : 0)
         pathAngle += dt * speed * 0.35
 
-        // Position: ohne Partner frei durch den Raum, mit Partner zur Seite mit mehr Signal
+        // position: without partner wander the room, with partner lean to the side with more signal
         let centerX = Float(smoothSide) * 2.2
         let rx: Float = inp.paired && inp.partnerSeen ? 0.9 : 2.0
         let target2 = SIMD2<Float>(centerX + rx * Float(cos(pathAngle)), 0.3 + 1.2 * Float(sin(pathAngle)))
@@ -324,19 +324,19 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
         foreR.eulerAngles.x = walking ? -0.35 : -0.08
         hips.position.y = 0.95 + (walking ? abs(s) * 0.04 : 0)
 
-        // Atmung: Brustkorb hebt/senkt sich im gemessenen Rhythmus
+        // breathing: chest rises/falls at the measured rate
         let bpm = inp.breathOk ? inp.breathBpm : 14
         let br = sin(time * 2 * .pi * bpm / 60)
         let amp = Float(walking ? 0.01 : (inp.breathOk ? 0.05 : 0.02))
         torso.scale = SCNVector3(1 + amp * Float(br), 1 + amp * 0.4 * Float(br), 1 + amp * Float(br))
         head.position.y = 0.75 + amp * 0.3 * Float(br)
 
-        // Farbe: Blau = ruhig, Orange/Rot = Bewegung
+        // color: blue = quiet, orange/red = motion
         let hot = CGFloat(max(0, min(1, (smoothLevel - 30) / 50)))
         let col = UIColor(red: 0.1 + 0.9 * hot, green: 0.55 - 0.2 * hot, blue: 1 - 0.8 * hot, alpha: 1)
         for m in bodyMaterials { m.emission.contents = col }
 
-        // Partner + Funkstrecke
+        // partner + radio link
         sensorB.isHidden = !inp.paired
         beam.isHidden = !inp.paired
         if inp.paired {
@@ -362,7 +362,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
                 let a = Double(amp[(c * 3 + r * 7) % amp.count]) / max(1, maxA)
                 v = 0.1 + 0.35 * a
             }
-            // Wärmefleck um die Figur
+            // heat spot around the figure
             let p = n.position
             let dx = Double(p.x - pos.x), dz = Double(p.z - pos.y)
             let d = sqrt(dx * dx + dz * dz)
@@ -378,7 +378,7 @@ final class RoomScene: NSObject, SCNSceneRendererDelegate {
     }
 }
 
-// MARK: - SwiftUI-Wrapper
+// MARK: - SwiftUI wrapper
 
 struct SceneKitRoom: UIViewRepresentable {
     var input: SceneInput
@@ -404,7 +404,7 @@ struct SceneKitRoom: UIViewRepresentable {
     }
 }
 
-// MARK: - Bildschirm „3D-Live-Ansicht“
+// MARK: - "3D live view" screen
 
 struct Scene3DScreen: View {
     @EnvironmentObject var client: DeviceClient
@@ -431,7 +431,7 @@ struct Scene3DScreen: View {
                     signalPanel
                 }
                 Button { showInfo = true } label: {
-                    Label("Darstellung geschätzt – keine echte Körperhaltungserkennung", systemImage: "info.circle")
+                    Label(L("Estimated view – no real pose detection"), systemImage: "info.circle")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -440,17 +440,17 @@ struct Scene3DScreen: View {
             .foregroundStyle(.white)
         }
         .statusBarHidden()
-        .alert("Wie funktioniert die 3D-Ansicht?", isPresented: $showInfo) {
+        .alert(L("How does the 3D view work?"), isPresented: $showInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Ein ESP32 kann keine echte Körperhaltung messen. Die Figur zeigt, was der Sensor wirklich misst: Anwesenheit (Figur leuchtet / Geist), Bewegungsstärke (Gehen, Farbe), Atemrhythmus (Brustkorb) und die Funkstörung im Raum (Bodenkacheln). Mit zwei gekoppelten Sensoren wird grob geschätzt, auf welcher Seite des Raums du bist.")
+            Text(L("An ESP32 cannot measure a real body pose. The figure shows what the sensor really measures: presence (figure glows / ghost), motion level (walking, color), breathing rhythm (chest) and the radio disturbance in the room (floor tiles). With two paired sensors, the side of the room you are on is roughly estimated."))
         }
     }
 
     private var vitalsPanel: some View {
         let v = client.live?.vitals
         return VStack(alignment: .leading, spacing: 6) {
-            Text("VITALWERTE").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+            Text(L("VITALS")).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
             HStack {
                 Image(systemName: "lungs.fill").foregroundStyle(.cyan)
                 Text(v.map { $0.breathConf > 0.25 ? "\(Int($0.breathBpm.rounded())) /min" : "–" } ?? "–")
@@ -461,7 +461,7 @@ struct Scene3DScreen: View {
                 Text(v.map { $0.heartConf > 0.25 ? "\(Int($0.heartBpm.rounded())) bpm" : "–" } ?? "–")
                     .font(.headline.monospacedDigit())
             }
-            Text(v?.stateText ?? "Keine Daten").font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+            Text(v?.stateText ?? L("No data")).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -471,12 +471,12 @@ struct Scene3DScreen: View {
     private var signalPanel: some View {
         let l = client.live
         return VStack(alignment: .leading, spacing: 6) {
-            Text("FUNKSIGNAL").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+            Text(L("RADIO SIGNAL")).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
             row("RSSI", l.map { "\($0.csi.rssi) dBm" } ?? "–")
-            row("Bewegung", l.map { "\(Int($0.level))" } ?? "–")
-            row("Messungen", l.map { "\(Int($0.csi.rate))/s" } ?? "–")
+            row(L("Motion"), l.map { "\(Int($0.level))" } ?? "–")
+            row(L("Samples"), l.map { "\(Int($0.csi.rate))/s" } ?? "–")
             if let p = l?.partner, p.configured {
-                row("Partner", p.seen ? "\(p.name) · \(Int(p.theirLevel))" : "nicht gefunden")
+                row("Partner", p.seen ? "\(p.name) · \(Int(p.theirLevel))" : L("not found"))
             }
         }
         .padding(12)
@@ -498,9 +498,9 @@ struct PresenceBadge: View {
     var body: some View {
         let (text, color, icon): (String, Color, String) =
             !input.online ? ("Offline", .gray, "wifi.slash") :
-            input.motion ? ("Bewegung", .orange, "figure.walk") :
-            input.presence ? ("Person anwesend", .green, "person.fill") :
-            ("Raum leer", .blue, "person.slash")
+            input.motion ? (L("Motion"), .orange, "figure.walk") :
+            input.presence ? (L("Person present"), .green, "person.fill") :
+            (L("Room empty"), .blue, "person.slash")
         return Label(text, systemImage: icon)
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -510,7 +510,7 @@ struct PresenceBadge: View {
     }
 }
 
-// MARK: - Karte in der Übersicht
+// MARK: - Card on the overview
 
 struct Scene3DCard: View {
     @EnvironmentObject var client: DeviceClient
@@ -518,7 +518,7 @@ struct Scene3DCard: View {
 
     var body: some View {
         let input = SceneInput(live: client.live, online: client.isConnected || client.mode == .remote)
-        GlassCard(title: "3D-Live-Ansicht", systemImage: "cube.transparent", tint: .cyan) {
+        GlassCard(title: L("3D live view"), systemImage: "cube.transparent", tint: .cyan) {
             Button { open = true } label: {
                 ZStack {
                     MiniRoom(input: input)
@@ -528,7 +528,7 @@ struct Scene3DCard: View {
                         HStack {
                             PresenceBadge(input: input).scaleEffect(0.8, anchor: .bottomLeading)
                             Spacer()
-                            Label("Öffnen", systemImage: "arrow.up.left.and.arrow.down.right")
+                            Label(L("Open"), systemImage: "arrow.up.left.and.arrow.down.right")
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                 .background(.ultraThinMaterial, in: Capsule())
@@ -544,7 +544,7 @@ struct Scene3DCard: View {
     }
 }
 
-/// Leichte 2D-Vorschau (Perspektivboden + leuchtende Figur) für die Übersicht
+/// Lightweight 2D preview (perspective floor + glowing figure) for the overview
 struct MiniRoom: View {
     var input: SceneInput
     var body: some View {
@@ -554,7 +554,7 @@ struct MiniRoom: View {
                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.02, green: 0.04, blue: 0.09)))
                 let horizon = size.height * 0.25
                 let hot = max(0, min(1, (input.level - 30) / 50))
-                // Bodengitter
+                // floor grid
                 for i in 0...8 {
                     let f = CGFloat(i) / 8
                     var p = Path()
@@ -569,7 +569,7 @@ struct MiniRoom: View {
                     p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y))
                     ctx.stroke(p, with: .color(.cyan.opacity(0.18)), lineWidth: 1)
                 }
-                // Figur (Strichmännchen mit Knien und Ellbogen)
+                // figure (stick figure with knees and elbows)
                 let walking = input.motion
                 let x = size.width * (0.5 + 0.25 * CGFloat(sin(walking ? t * 0.5 : 0)) + 0.2 * CGFloat(input.side))
                 let alpha = !input.online ? 0.12 : (input.presence || input.motion ? 1.0 : 0.25)
@@ -585,7 +585,7 @@ struct MiniRoom: View {
         }
     }
 
-    /// Menschliche Proportionen: Kopf ≈ 1/7.5 der Körpergröße, Hüfte auf halber Höhe
+    /// Human proportions: head ≈ 1/7.5 of body height, hips at half height
     static func stickFigure(x: CGFloat, ground: CGFloat, height h: CGFloat,
                             phase: Double, walking: Bool, breath: Double) -> Path {
         let headR = h * 0.075
@@ -602,16 +602,16 @@ struct MiniRoom: View {
         var p = Path()
         let hip = CGPoint(x: x, y: hipY)
         let sh = CGPoint(x: x, y: shoulderY)
-        // Rumpf + Kopf
+        // torso + head
         p.move(to: hip); p.addLine(to: CGPoint(x: x, y: neckY))
         p.addEllipse(in: CGRect(x: x - headR, y: neckY - headR * 2.1, width: headR * 2, height: headR * 2))
         for side in [1.0, -1.0] {
-            // Bein: beim Vorschwingen beugt sich das Knie
+            // leg: the knee bends while swinging forward
             let la = walking ? 0.45 * s * side : 0.13 * side
             let bend = walking ? 0.7 * max(0, c * side) : 0
             let knee = pt(hip, thigh, la)
             p.move(to: hip); p.addLine(to: knee); p.addLine(to: pt(knee, shin, la - bend))
-            // Arm: schwingt gegengleich zum Bein
+            // arm: swings opposite to the leg
             let aa = walking ? -0.45 * s * side : 0.22 * side
             let ab = walking ? 0.35 + 0.3 * max(0, -s * side) : 0.05 * side
             let elbow = pt(sh, upper, aa)

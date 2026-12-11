@@ -1,23 +1,23 @@
 menu "RuView C6"
 
 config RUVIEW_WIFI_SSID
-    string "Standard-WLAN (SSID)"
+    string "Default WiFi (SSID)"
     default ""
     help
-        Optional. Leer lassen, um das WLAN per App oder Setup-Hotspot einzurichten.
+        Optional. Leave empty to set up WiFi from the app or the setup hotspot.
 
 config RUVIEW_WIFI_PASS
-    string "Standard-WLAN-Passwort"
+    string "Default WiFi password"
     default ""
 
 config RUVIEW_AP_PASS
-    string "Passwort des Setup-Hotspots (min. 8 Zeichen)"
+    string "Setup hotspot password (min. 8 characters)"
     default "ruview1234"
 
 config RUVIEW_LED_GPIO
-    int "GPIO der RGB-LED (WS2812)"
+    int "RGB LED GPIO (WS2812)"
     default 8
     help
-        ESP32-C6-DevKitC-1 und DevKitM-1: GPIO 8. -1 deaktiviert die LED.
+        ESP32-C6-DevKitC-1 and DevKitM-1: GPIO 8. -1 disables the LED.
 
 endmenu

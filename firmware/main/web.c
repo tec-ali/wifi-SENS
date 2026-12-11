@@ -1,14 +1,14 @@
 /*
- * HTTP-API + WebSocket fuer die iOS-App.
+ * HTTP API + WebSocket for the iOS app.
  *
- *  GET  /                 Setup-/Statusseite (Browser)
- *  GET  /api/status       Geraete- und Netzwerkinfos
- *  GET  /api/config       Einstellungen
- *  POST /api/config       Einstellungen aendern (teilweise, JSON)
- *  GET  /api/scan         WLAN-Netze in der Naehe
- *  POST /api/wifi         {"ssid","pass"} speichern + Neustart
+ *  GET  /                 setup/status page (browser)
+ *  GET  /api/status       device and network info
+ *  GET  /api/config       settings
+ *  POST /api/config       change settings (partial, JSON)
+ *  GET  /api/scan         nearby WiFi networks
+ *  POST /api/wifi         {"ssid","pass"} save + restart
  *  POST /api/command      {"cmd": "..."}
- *  GET  /ws               WebSocket, Live-Daten 2x pro Sekunde
+ *  GET  /ws               WebSocket, live data twice per second
  */
 #include "web.h"
 #include <string.h>
@@ -39,7 +39,7 @@ static httpd_handle_t s_server;
 static esp_timer_handle_t s_restart_timer;
 
 static const char *INDEX_HTML =
-"<!DOCTYPE html><html lang=de><head><meta charset=utf-8>"
+"<!DOCTYPE html><html lang=en><head><meta charset=utf-8>"
 "<meta name=viewport content='width=device-width,initial-scale=1'><title>RuView C6</title>"
 "<style>body{font-family:-apple-system,sans-serif;background:#0b0f14;color:#e6edf3;margin:0;padding:20px;max-width:520px}"
 "h1{font-size:22px}.c{background:#161b22;border-radius:12px;padding:14px;margin:12px 0}"
@@ -47,21 +47,21 @@ static const char *INDEX_HTML =
 "button{background:#2f81f7;border:0;font-weight:600}.k{color:#8b949e}.v{font-size:20px;font-weight:600}</style></head><body>"
 "<h1>RuView C6</h1>"
 "<div class=c><div class=k>Status</div><div id=s class=v>...</div></div>"
-"<div class=c><b>WLAN einrichten</b><button onclick=scan()>Netze suchen</button>"
+"<div class=c><b>Set up WiFi</b><button onclick=scan()>Scan networks</button>"
 "<select id=l onchange=\"ssid.value=this.value\"></select>"
-"<input id=ssid placeholder=SSID><input id=pw type=password placeholder=Passwort>"
-"<button onclick=save()>Speichern &amp; neu starten</button></div>"
-"<p class=k>Fuer alle Funktionen die RuView-App verwenden.</p>"
+"<input id=ssid placeholder=SSID><input id=pw type=password placeholder=Password>"
+"<button onclick=save()>Save &amp; restart</button></div>"
+"<p class=k>Use the RuView app for all features.</p>"
 "<script>"
 "async function st(){try{let s=await(await fetch('/api/status')).json();"
-"document.getElementById('s').innerText=s.wifi.connected?('Verbunden mit '+s.wifi.ssid+' \\u2013 IP '+s.wifi.ip):'Nicht verbunden (Setup-Modus)';}catch(e){}}"
+"document.getElementById('s').innerText=s.wifi.connected?('Connected to '+s.wifi.ssid+' \\u2013 IP '+s.wifi.ip):'Not connected (setup mode)';}catch(e){}}"
 "async function scan(){let r=await(await fetch('/api/scan')).json();let l=document.getElementById('l');"
-"l.innerHTML='<option>Netz waehlen...</option>'+r.map(n=>'<option>'+n.ssid+'</option>').join('');}"
+"l.innerHTML='<option>Choose network...</option>'+r.map(n=>'<option>'+n.ssid+'</option>').join('');}"
 "async function save(){await fetch('/api/wifi',{method:'POST',body:JSON.stringify({ssid:ssid.value,pass:pw.value})});"
-"document.getElementById('s').innerText='Gespeichert, Neustart...';}"
+"document.getElementById('s').innerText='Saved, restarting...';}"
 "st();setInterval(st,3000);</script></body></html>";
 
-/* ---------- Hilfsfunktionen ---------- */
+/* ---------- helpers ---------- */
 
 static esp_err_t send_json(httpd_req_t *req, cJSON *root)
 {
@@ -115,19 +115,19 @@ static const char *vitals_str(vitals_state_t v)
 static const char *reset_reason_str(void)
 {
     switch (esp_reset_reason()) {
-    case ESP_RST_POWERON: return "Einschalten";
-    case ESP_RST_SW: return "Software-Neustart";
-    case ESP_RST_PANIC: return "Absturz";
+    case ESP_RST_POWERON: return TR("Power on", "Einschalten");
+    case ESP_RST_SW: return TR("Software restart", "Software-Neustart");
+    case ESP_RST_PANIC: return TR("Crash", "Absturz");
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
     case ESP_RST_WDT: return "Watchdog";
-    case ESP_RST_BROWNOUT: return "Unterspannung";
+    case ESP_RST_BROWNOUT: return TR("Brownout", "Unterspannung");
     case ESP_RST_DEEPSLEEP: return "Deep-Sleep";
-    default: return "Sonstiges";
+    default: return TR("Other", "Sonstiges");
     }
 }
 
-/* ---------- JSON-Bausteine ---------- */
+/* ---------- JSON builders ---------- */
 
 static cJSON *config_json(const ruview_config_t *c)
 {
@@ -157,6 +157,7 @@ static cJSON *config_json(const ruview_config_t *c)
     static const uint8_t zero[6] = { 0 };
     if (memcmp(c->partner_mac, zero, 6) != 0) snprintf(pm, sizeof(pm), MACSTR, MAC2STR(c->partner_mac));
     cJSON_AddStringToObject(j, "partner_mac", pm);
+    cJSON_AddStringToObject(j, "lang", c->lang);
     cJSON_AddNumberToObject(j, "threshold_index", dsp_threshold(c->range_m, c->sensitivity));
     return j;
 }
@@ -232,7 +233,7 @@ static cJSON *live_json(void)
     return j;
 }
 
-/* ---------- Handler ---------- */
+/* ---------- handlers ---------- */
 
 static esp_err_t h_index(httpd_req_t *req)
 {
@@ -306,7 +307,7 @@ static esp_err_t h_config_get(httpd_req_t *req)
 static esp_err_t h_config_post(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
-    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON erwartet");
+    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON expected");
     ruview_config_t c, old;
     config_get(&c);
     old = c;
@@ -321,6 +322,7 @@ static esp_err_t h_config_post(httpd_req_t *req)
     SET_NUM("led_brightness", led_brightness);
     SET_STR("ntfy_server", ntfy_server);
     SET_STR("ntfy_topic", ntfy_topic);
+    SET_STR("lang", lang);
     SET_NUM("notify_cooldown_s", notify_cooldown_s);
     SET_BOOL("ina219_enabled", ina219_enabled);
     SET_NUM("ina219_sda", ina219_sda);
@@ -341,7 +343,7 @@ static esp_err_t h_config_post(httpd_req_t *req)
     cJSON_Delete(in);
 
     config_set(&c);
-    config_get(&c);   /* geklemmte Werte */
+    config_get(&c);   /* clamped values */
     if (c.sample_rate_hz != old.sample_rate_hz) csi_set_rate(c.sample_rate_hz);
     if (c.tx_power_dbm != old.tx_power_dbm) wifi_mgr_apply_tx_power(c.tx_power_dbm);
     if (c.ina219_enabled != old.ina219_enabled || c.ina219_sda != old.ina219_sda ||
@@ -374,18 +376,18 @@ static esp_err_t h_scan(httpd_req_t *req)
 static esp_err_t h_wifi(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
-    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON erwartet");
+    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON expected");
     cJSON *ss = cJSON_GetObjectItem(in, "ssid");
     cJSON *pw = cJSON_GetObjectItem(in, "pass");
     if (!cJSON_IsString(ss) || !ss->valuestring[0]) {
         cJSON_Delete(in);
-        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "ssid fehlt");
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "ssid missing");
     }
     wifi_mgr_set_credentials(ss->valuestring, cJSON_IsString(pw) ? pw->valuestring : "");
     cJSON_Delete(in);
     cJSON *r = cJSON_CreateObject();
     cJSON_AddBoolToObject(r, "ok", true);
-    cJSON_AddStringToObject(r, "info", "Gespeichert, Neustart");
+    cJSON_AddStringToObject(r, "info", TR("Saved, restarting", "Gespeichert, Neustart"));
     schedule_restart();
     return send_json(req, r);
 }
@@ -393,7 +395,7 @@ static esp_err_t h_wifi(httpd_req_t *req)
 static esp_err_t h_command(httpd_req_t *req)
 {
     cJSON *in = read_json(req);
-    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON erwartet");
+    if (!in) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "JSON expected");
     cJSON *cmd = cJSON_GetObjectItem(in, "cmd");
     cJSON *arg = cJSON_GetObjectItem(in, "seconds");
     int secs = cJSON_IsNumber(arg) ? arg->valueint : 0;
@@ -401,14 +403,14 @@ static esp_err_t h_command(httpd_req_t *req)
     bool ok = true;
     const char *info = "";
 
-    if (!strcmp(c, "restart"))                 { schedule_restart(); info = "Neustart"; }
-    else if (!strcmp(c, "calibrate"))          { dsp_start_calibration(secs ? secs : 15); info = "Kalibrierung laeuft - Raum verlassen"; }
-    else if (!strcmp(c, "calibration_reset"))  { dsp_reset_calibration(); info = "Automatisches Grundrauschen"; }
-    else if (!strcmp(c, "identify"))           { led_identify(secs ? secs : 5); info = "LED blinkt"; }
-    else if (!strcmp(c, "reset_energy"))       { power_reset_energy(); info = "Energiezaehler zurueckgesetzt"; }
-    else if (!strcmp(c, "test_notification"))  { netmon_test_notification(); info = "Testnachricht gesendet"; }
-    else if (!strcmp(c, "factory_reset"))      { config_factory_reset(); schedule_restart(); info = "Werkseinstellungen, Neustart"; }
-    else { ok = false; info = "Unbekannter Befehl"; }
+    if (!strcmp(c, "restart"))                 { schedule_restart(); info = TR("Restarting", "Neustart"); }
+    else if (!strcmp(c, "calibrate"))          { dsp_start_calibration(secs ? secs : 15); info = TR("Calibrating - leave the room", "Kalibrierung läuft - Raum verlassen"); }
+    else if (!strcmp(c, "calibration_reset"))  { dsp_reset_calibration(); info = TR("Automatic noise floor", "Automatisches Grundrauschen"); }
+    else if (!strcmp(c, "identify"))           { led_identify(secs ? secs : 5); info = TR("LED blinking", "LED blinkt"); }
+    else if (!strcmp(c, "reset_energy"))       { power_reset_energy(); info = TR("Energy counter reset", "Energiezähler zurückgesetzt"); }
+    else if (!strcmp(c, "test_notification"))  { netmon_test_notification(); info = TR("Test message sent", "Testnachricht gesendet"); }
+    else if (!strcmp(c, "factory_reset"))      { config_factory_reset(); schedule_restart(); info = TR("Factory reset, restarting", "Werkseinstellungen, Neustart"); }
+    else { ok = false; info = TR("Unknown command", "Unbekannter Befehl"); }
     cJSON_Delete(in);
 
     cJSON *r = cJSON_CreateObject();
@@ -420,7 +422,7 @@ static esp_err_t h_command(httpd_req_t *req)
 static esp_err_t h_ws(httpd_req_t *req)
 {
     if (req->method == HTTP_GET) {
-        ESP_LOGI(TAG, "WebSocket-Client verbunden");
+        ESP_LOGI(TAG, "WebSocket client connected");
         return ESP_OK;
     }
     httpd_ws_frame_t f = { 0 };
@@ -431,7 +433,7 @@ static esp_err_t h_ws(httpd_req_t *req)
         if (!buf) return ESP_ERR_NO_MEM;
         f.payload = buf;
         err = httpd_ws_recv_frame(req, &f, f.len);
-        free(buf);   /* Client-Nachrichten werden derzeit ignoriert */
+        free(buf);   /* client messages are currently ignored */
     }
     return err;
 }
@@ -476,7 +478,7 @@ void web_start(void)
     cfg.lru_purge_enable = true;
     cfg.stack_size = 8192;
     if (httpd_start(&s_server, &cfg) != ESP_OK) {
-        ESP_LOGE(TAG, "HTTP-Server konnte nicht starten");
+        ESP_LOGE(TAG, "HTTP server failed to start");
         return;
     }
     const httpd_uri_t uris[] = {
@@ -490,5 +492,5 @@ void web_start(void)
         { .uri = "/ws",          .method = HTTP_GET,  .handler = h_ws, .is_websocket = true },
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) httpd_register_uri_handler(s_server, &uris[i]);
-    ESP_LOGI(TAG, "HTTP-Server laeuft auf Port 80");
+    ESP_LOGI(TAG, "HTTP server running on port 80");
 }

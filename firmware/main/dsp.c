@@ -1,17 +1,17 @@
 /*
- * Signalverarbeitung fuer WLAN-CSI, bis zu zwei Messstrecken:
- *   Strecke 0: Router -> Sensor (Ping-Antworten)
- *   Strecke 1: Partner-Sensor -> Sensor (ESP-NOW, wenn gekoppelt)
+ * Signal processing for WiFi CSI, up to two measurement links:
+ *   link 0: router -> sensor (ping replies)
+ *   link 1: partner sensor -> sensor (ESP-NOW, when paired)
  *
- *  - Bewegung: Variationskoeffizient der (pro Paket normierten) Unterträger-
- *    Amplituden ueber ein 1-s-Fenster, relativ zum Grundrauschen.
- *  - Atmung / Herzschlag: Amplitudenverlauf von 16 Unterträgern, auf 10 Hz
- *    gemittelt, 25.6 s Fenster, Hann-Fenster + DFT in den Frequenzbaendern,
- *    normierte Leistungsspektren werden aufsummiert (phasenunabhaengig).
- *  - Fusion: Bewegung/Anwesenheit, wenn eine Strecke anschlaegt; Vitalwerte
- *    von der Strecke mit der hoeheren Signalsicherheit.
+ *  - Motion: coefficient of variation of the (per-packet normalized)
+ *    subcarrier amplitudes over a 1 s window, relative to the noise floor.
+ *  - Breathing / heart rate: amplitude series of 16 subcarriers averaged to
+ *    10 Hz, 25.6 s window, Hann window + DFT over the frequency bands,
+ *    normalized power spectra are summed (phase independent).
+ *  - Fusion: motion/presence if any link fires; vitals from the link with
+ *    the higher signal confidence.
  *
- *  Herzfrequenz aus CSI-Amplituden ist experimentell.
+ *  Heart rate from CSI amplitudes is experimental.
  */
 #include "dsp.h"
 #include <math.h>
@@ -37,41 +37,41 @@
 #define K_BR_HI     15
 #define K_HR_LO     19
 #define K_HR_HI     51
-/* Dauerhaft "Bewegung" ueber diese Zeit -> Grundrauschen hat sich geaendert
- * (Router verstellt, Ventilator, Geraet umgestellt ...) -> automatisch nachkalibrieren */
+/* Continuous "motion" for this long -> the noise floor has changed
+ * (router moved, fan, device repositioned ...) -> recalibrate automatically */
 #define STUCK_US    (180LL * 1000000LL)
 
 static const uint8_t VSC_IDX[VSC] = { 2, 5, 8, 11, 14, 17, 20, 23, 40, 43, 46, 49, 52, 55, 58, 61 };
 
 typedef struct {
-    /* Bewegungsfenster */
+    /* motion window */
     uint8_t  win[WIN_MAX][RUVIEW_MAX_SC];
     float    win_scale[WIN_MAX];
     int      win_pos, win_cnt, nsc;
     uint16_t len_lock;
     int      len_mismatch;
     int64_t  last_sample_us;
-    /* Vitalsignal */
+    /* vital signal */
     float    vbuf[VSC][VN];
     int      vpos, vcnt;
     float    bin_acc[VSC];
     int      bin_n;
     int64_t  bin_start;
-    /* Zustand */
+    /* state */
     float    floor;
     float    level_ema;
     float    index;
     bool     motion_now;
     int64_t  last_motion_us;
     float    presence_hist;
-    int64_t  over_since;      /* seit wann ununterbrochen ueber der Schwelle */
-    float    over_cv;         /* mittlerer Messwert in dieser Zeit */
+    int64_t  over_since;      /* since when continuously above threshold */
+    float    over_cv;         /* mean value during that time */
     uint32_t rate_cnt;
     float    rate;
-    /* Vitalergebnisse */
+    /* vitals results */
     vitals_state_t vstate;
     float    br_bpm, br_conf, hr_bpm, hr_conf;
-    /* Kalibrierung */
+    /* calibration */
     double   calib_sum;
     int      calib_n;
 } link_t;
@@ -217,17 +217,17 @@ static float compute_cv(link_t *L, int win)
     return valid ? total / valid : -1;
 }
 
-/* Bewegung einer Strecke; liefert false, wenn die Strecke keine Daten hat */
+/* Motion of one link; returns false if the link has no data */
 static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, float thr)
 {
     link_t *L = &s_link[li];
-    if (now - L->last_sample_us > 2000000LL) {        /* keine Pakete */
+    if (now - L->last_sample_us > 2000000LL) {        /* no packets */
         L->level_ema *= 0.8f;
         L->motion_now = false;
         L->presence_hist *= 0.98f;
         return false;
     }
-    int win = li == 0 ? cfg->sample_rate_hz : 25;      /* Partner sendet ~25/s */
+    int win = li == 0 ? cfg->sample_rate_hz : 25;      /* partner sends ~25/s */
     if (win > WIN_MAX) win = WIN_MAX;
     float cv = compute_cv(L, win);
     if (cv <= 0) return false;
@@ -236,7 +236,7 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
 
     if (L->floor <= 0) L->floor = cv;
     else if (cv < L->floor) L->floor = L->floor * 0.8f + cv * 0.2f;
-    else L->floor *= 1.002f;                          /* ~1 %/s Anstieg */
+    else L->floor *= 1.002f;                          /* ~1 %/s rise */
 
     float base = li == 0 ? cfg->baseline : cfg->baseline_partner;
     float floor = base > 0 ? base : L->floor;
@@ -247,8 +247,8 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
     L->level_ema = L->level_ema * 0.5f + level * 0.5f;
     L->motion_now = !s_calib_active && L->index > thr;
 
-    /* Selbstheilung: Minuten lang ununterbrochen ueber der Schwelle ist
-     * praktisch immer ein veraendertes Grundrauschen, keine echte Bewegung. */
+    /* Self-healing: being above the threshold continuously for minutes is
+     * practically always a changed noise floor, not real motion. */
     if (L->motion_now) {
         if (L->over_since == 0) { L->over_since = now; L->over_cv = cv; }
         else L->over_cv = L->over_cv * 0.98f + cv * 0.02f;
@@ -266,7 +266,7 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
             ruview_state_t *st = state_lock();
             st->auto_recal++;
             state_unlock();
-            ESP_LOGW(TAG, "Strecke %d: Dauer-Bewegung -> automatisch nachkalibriert (%.4f)", li, nb);
+            ESP_LOGW(TAG, "Link %d: continuous motion -> auto-recalibrated (%.4f)", li, nb);
         }
     } else {
         L->over_since = 0;
@@ -283,7 +283,7 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
     bool have[NLINKS];
     for (int i = 0; i < NLINKS; i++) have[i] = update_link_motion(i, cfg, now, thr);
 
-    /* Kalibrierung abschliessen */
+    /* finish calibration */
     if (s_calib_active) {
         float prog = (float)(now - s_calib_t0) / s_calib_len_us;
         if (prog >= 1.0f) {
@@ -293,7 +293,7 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
             if (s_link[0].calib_n > 0) c.baseline = (float)(s_link[0].calib_sum / s_link[0].calib_n) * 1.05f;
             if (s_link[1].calib_n > 0) c.baseline_partner = (float)(s_link[1].calib_sum / s_link[1].calib_n) * 1.05f;
             config_set(&c);
-            ESP_LOGI(TAG, "Kalibrierung fertig: Router %.4f, Partner %.4f", c.baseline, c.baseline_partner);
+            ESP_LOGI(TAG, "Calibration done: router %.4f, partner %.4f", c.baseline, c.baseline_partner);
             prog = 1.0f;
         }
         ruview_state_t *st = state_lock();
@@ -450,7 +450,7 @@ static void update_vitals(const ruview_config_t *cfg, int64_t now)
     }
     for (int i = 0; i < NLINKS; i++) link_vitals(&s_link[i], snap.presence, now);
 
-    /* beste Strecke waehlen */
+    /* pick the best link */
     int best = 0;
     if (s_link[1].vstate == VITALS_OK && s_link[1].br_conf > s_link[0].br_conf) best = 1;
     link_t *B = &s_link[best];

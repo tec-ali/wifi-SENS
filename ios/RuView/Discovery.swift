@@ -9,7 +9,7 @@ struct FoundDevice: Identifiable, Hashable {
     var id: String { host }
 }
 
-/// Sucht RuView-Sensoren im lokalen /24-Netz (ohne Bonjour/Multicast-Berechtigung).
+/// Finds RuView sensors in the local /24 network (no Bonjour/multicast entitlement needed).
 @MainActor
 final class Discovery: ObservableObject {
     @Published private(set) var devices: [FoundDevice] = []
@@ -23,7 +23,7 @@ final class Discovery: ObservableObject {
         devices = []
         defer { scanning = false }
 
-        var hosts: [String] = ["192.168.4.1"]   // Setup-Hotspot
+        var hosts: [String] = ["192.168.4.1"]   // setup hotspot
         if let ip = PhoneNetwork.wifiIPv4() {
             let parts = ip.split(separator: ".")
             if parts.count == 4 {
@@ -61,7 +61,7 @@ final class Discovery: ObservableObject {
     }
 }
 
-/// Informationen über die Verbindung des iPhones
+/// Information about the iPhone's connection
 @MainActor
 final class PhoneNetwork: ObservableObject {
     @Published private(set) var connectionType = "–"
@@ -79,10 +79,10 @@ final class PhoneNetwork: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if path.status != .satisfied { self.connectionType = "Offline" }
-                else if path.usesInterfaceType(.wifi) { self.connectionType = "WLAN" }
-                else if path.usesInterfaceType(.cellular) { self.connectionType = "Mobilfunk" }
+                else if path.usesInterfaceType(.wifi) { self.connectionType = L("WiFi") }
+                else if path.usesInterfaceType(.cellular) { self.connectionType = L("Cellular") }
                 else if path.usesInterfaceType(.wiredEthernet) { self.connectionType = "Ethernet" }
-                else { self.connectionType = "Andere" }
+                else { self.connectionType = L("Other") }
                 self.isExpensive = path.isExpensive
                 self.localIP = PhoneNetwork.wifiIPv4()
             }

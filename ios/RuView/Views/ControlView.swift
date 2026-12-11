@@ -13,10 +13,10 @@ struct ControlView: View {
                 Toggle(isOn: Binding(
                     get: { client.config?.ledEnabled ?? true },
                     set: { v in Task { await client.patchConfig(["led_enabled": v]) } })) {
-                    Label("Status-LED", systemImage: "lightbulb.fill")
+                    Label(L("Status LED"), systemImage: "lightbulb.fill")
                 }
                 VStack(alignment: .leading) {
-                    Text("Helligkeit \(client.config?.ledBrightness ?? 20) %")
+                    Text(L("Brightness %@ %%", "\(client.config?.ledBrightness ?? 20)"))
                     Slider(value: Binding(
                         get: { Double(client.config?.ledBrightness ?? 20) },
                         set: { v in client.config?.ledBrightness = Int(v) }),
@@ -28,67 +28,67 @@ struct ControlView: View {
                     })
                 }
                 Button { Task { await client.command("identify", seconds: 5) } } label: {
-                    Label("Sensor finden (LED blinkt)", systemImage: "light.beacon.max")
+                    Label(L("Find sensor (LED blinks)"), systemImage: "light.beacon.max")
                 }
             } header: { Text("LED") } footer: {
-                Text("Grün = ruhig · Türkis = Person anwesend · Rot = Bewegung · Blau blinkend = Setup-Modus · Lila = Kalibrierung")
+                Text(L("Green = quiet · Teal = person present · Red = motion · Blinking blue = setup mode · Purple = calibration"))
             }
 
             Section {
                 if let c = client.live?.calib, c.active {
                     VStack(alignment: .leading) {
-                        Text("Kalibrierung läuft – bitte Raum verlassen")
+                        Text(L("Calibrating – please leave the room"))
                         ProgressView(value: c.progress)
                     }
                 } else {
-                    Stepper("Dauer: \(calibSeconds) s", value: $calibSeconds, in: 5...60, step: 5)
+                    Stepper(L("Duration: %@ s", "\(calibSeconds)"), value: $calibSeconds, in: 5...60, step: 5)
                     Button { Task { await client.command("calibrate", seconds: calibSeconds) } } label: {
-                        Label("Leeren Raum kalibrieren", systemImage: "scope")
+                        Label(L("Calibrate empty room"), systemImage: "scope")
                     }
                     Button { Task { await client.command("calibration_reset") } } label: {
-                        Label("Automatische Kalibrierung", systemImage: "arrow.triangle.2.circlepath")
+                        Label(L("Automatic calibration"), systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
-                KeyValueRow(key: "Status", value: (client.live?.calib.calibrated ?? false) ? "Kalibriert" : "Automatisch")
-            } header: { Text("Kalibrierung") } footer: {
-                Text("Für die beste Erkennung: Raum verlassen, Kalibrierung starten und erst nach Ablauf zurückkommen.")
+                KeyValueRow(key: "Status", value: (client.live?.calib.calibrated ?? false) ? L("Calibrated") : L("Automatic"))
+            } header: { Text(L("Calibration")) } footer: {
+                Text(L("For best detection: leave the room, start calibration and only come back when it has finished."))
             }
 
-            Section("Stromverbrauch") {
+            Section(L("Power consumption")) {
                 if let p = client.live?.power {
-                    KeyValueRow(key: "Leistung", value: powerText(p.mw), systemImage: "bolt.fill")
-                    KeyValueRow(key: "Strom", value: String(format: "%.1f mA", p.ma), systemImage: "arrow.right.circle")
-                    KeyValueRow(key: "Spannung", value: String(format: "%.2f V", p.v), systemImage: "minus.plus.batteryblock")
-                    KeyValueRow(key: "Energie seit Start", value: energyText(p.mwh), systemImage: "sum")
-                    KeyValueRow(key: "Hochrechnung / Tag", value: energyText(p.mw * 24), systemImage: "calendar")
-                    KeyValueRow(key: "Messart", value: p.measured ? "INA219 (gemessen)" : "Schätzung")
+                    KeyValueRow(key: L("Power"), value: powerText(p.mw), systemImage: "bolt.fill")
+                    KeyValueRow(key: L("Current"), value: String(format: "%.1f mA", p.ma), systemImage: "arrow.right.circle")
+                    KeyValueRow(key: L("Voltage"), value: String(format: "%.2f V", p.v), systemImage: "minus.plus.batteryblock")
+                    KeyValueRow(key: L("Energy since start"), value: energyText(p.mwh), systemImage: "sum")
+                    KeyValueRow(key: L("Projected / day"), value: energyText(p.mw * 24), systemImage: "calendar")
+                    KeyValueRow(key: L("Method"), value: p.measured ? L("INA219 (measured)") : L("Estimate"))
                 }
                 Chart(client.powerHistory) { p in
-                    LineMark(x: .value("Zeit", p.date), y: .value("mW", p.value)).foregroundStyle(.yellow)
+                    LineMark(x: .value(L("Time"), p.date), y: .value("mW", p.value)).foregroundStyle(.yellow)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 120)
                 Button { Task { await client.command("reset_energy") } } label: {
-                    Label("Energiezähler zurücksetzen", systemImage: "gobackward")
+                    Label(L("Reset energy counter"), systemImage: "gobackward")
                 }
             }
 
-            Section("Gerät") {
-                Button { confirmRestart = true } label: { Label("Sensor neu starten", systemImage: "restart") }
+            Section(L("Device")) {
+                Button { confirmRestart = true } label: { Label(L("Restart sensor"), systemImage: "restart") }
                 Button(role: .destructive) { confirmReset = true } label: {
-                    Label("Auf Werkseinstellungen zurücksetzen", systemImage: "trash")
+                    Label(L("Reset to factory settings"), systemImage: "trash")
                 }
             }
         }
-        .navigationTitle("Steuerung")
+        .navigationTitle(L("Control"))
         .sensorToolbar()
-        .confirmationDialog("Sensor neu starten?", isPresented: $confirmRestart, titleVisibility: .visible) {
-            Button("Neu starten") { Task { await client.command("restart") } }
+        .confirmationDialog(L("Restart sensor?"), isPresented: $confirmRestart, titleVisibility: .visible) {
+            Button(L("Restart")) { Task { await client.command("restart") } }
         }
-        .confirmationDialog("Alle Einstellungen inkl. WLAN löschen?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Zurücksetzen", role: .destructive) { Task { await client.command("factory_reset") } }
+        .confirmationDialog(L("Delete all settings including WiFi?"), isPresented: $confirmReset, titleVisibility: .visible) {
+            Button(L("Reset"), role: .destructive) { Task { await client.command("factory_reset") } }
         } message: {
-            Text("Der Sensor startet danach im Setup-Modus (Hotspot „RuView-Setup-…“).")
+            Text(L("The sensor then starts in setup mode (hotspot “RuView-Setup-…”)."))
         }
     }
 }

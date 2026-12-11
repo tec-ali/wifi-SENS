@@ -7,69 +7,79 @@ struct SettingsView: View {
     @AppStorage("notifyEnabled") private var notifyEnabled = true
     @AppStorage("notifySound") private var notifySound = true
     @AppStorage("notifyCooldown") private var notifyCooldown = 30.0
+    @AppStorage(Lang.storageKey) private var language = AppLanguage.system.rawValue
 
     var body: some View {
         Form {
+            Section {
+                Picker(selection: $language) {
+                    ForEach(AppLanguage.allCases) { Text($0.title).tag($0.rawValue) }
+                } label: {
+                    Label(L("App language"), systemImage: "globe")
+                }
+            } header: { Text(L("Language")) } footer: {
+                Text(L("Push messages from the sensors use the same language."))
+            }
             Section("Sensor") {
                 NavigationLink { SensorEditView(client: client) } label: {
                     KeyValueRow(key: client.deviceName, value: client.host, systemImage: "sensor.fill")
                 }
                 NavigationLink { SensorsView() } label: {
-                    Label("Alle Sensoren & Fernzugriff", systemImage: "globe")
+                    Label(L("All sensors & remote access"), systemImage: "globe")
                 }
                 if draft != nil {
-                    TextField("Gerätename", text: binding(\.deviceName))
+                    TextField(L("Device name"), text: binding(\.deviceName))
                 }
             }
 
             if draft != nil {
                 Section {
                     VStack(alignment: .leading) {
-                        Text("Reichweite: \(String(format: "%.1f", draft!.rangeM)) m")
+                        Text(L("Range: %@ m", String(format: "%.1f", draft!.rangeM)))
                         Slider(value: binding(\.rangeM), in: 0.5...10, step: 0.5)
                     }
                     VStack(alignment: .leading) {
-                        Text("Empfindlichkeit: \(draft!.sensitivity) %")
+                        Text(L("Sensitivity: %@ %%", "\(draft!.sensitivity)"))
                         Slider(value: intBinding(\.sensitivity), in: 1...100, step: 1)
                     }
-                    Picker("Abtastrate", selection: binding(\.sampleRateHz)) {
+                    Picker(L("Sample rate"), selection: binding(\.sampleRateHz)) {
                         ForEach([10, 20, 30, 50, 80, 100], id: \.self) { Text("\($0) Hz").tag($0) }
                     }
-                    Stepper("Sendeleistung: \(draft!.txPowerDbm) dBm", value: binding(\.txPowerDbm), in: 2...20)
-                    Stepper("Bewegung halten: \(draft!.motionHoldS) s", value: binding(\.motionHoldS), in: 1...120)
-                    Toggle("Herzschlag & Atmung messen", isOn: binding(\.vitalsEnabled))
-                } header: { Text("Erfassung") } footer: {
-                    Text("Größere Reichweite und höhere Empfindlichkeit erkennen Bewegung weiter entfernt, erzeugen aber mehr Fehlalarme. Mehr Sendeleistung und Abtastrate verbessern das Signal und erhöhen den Stromverbrauch. Für Herzschlag/Atmung: Person ruhig, 0,5–2 m vom Sensor.")
+                    Stepper(L("Transmit power: %@ dBm", "\(draft!.txPowerDbm)"), value: binding(\.txPowerDbm), in: 2...20)
+                    Stepper(L("Hold motion: %@ s", "\(draft!.motionHoldS)"), value: binding(\.motionHoldS), in: 1...120)
+                    Toggle(L("Measure heart rate & breathing"), isOn: binding(\.vitalsEnabled))
+                } header: { Text(L("Detection")) } footer: {
+                    Text(L("A larger range and higher sensitivity detect motion further away but cause more false alarms. More transmit power and sample rate improve the signal and increase power consumption. For heart rate/breathing: person still, 0.5–2 m from the sensor."))
                 }
 
                 Section {
-                    Toggle("Benachrichtigungen in der App", isOn: $notifyEnabled)
-                    Toggle("Ton", isOn: $notifySound)
-                    Stepper("Höchstens alle \(Int(notifyCooldown)) s", value: $notifyCooldown, in: 5...600, step: 5)
-                    Button("Test-Benachrichtigung") { NotificationManager.shared.sendTest() }
-                } header: { Text("Benachrichtigungen (App)") } footer: {
-                    Text("Meldet „Bewegung erkannt“, solange die App geöffnet ist oder kurz im Hintergrund läuft.")
+                    Toggle(L("In-app notifications"), isOn: $notifyEnabled)
+                    Toggle(L("Sound"), isOn: $notifySound)
+                    Stepper(L("At most every %@ s", "\(Int(notifyCooldown))"), value: $notifyCooldown, in: 5...600, step: 5)
+                    Button(L("Test notification")) { NotificationManager.shared.sendTest() }
+                } header: { Text(L("Notifications (app)")) } footer: {
+                    Text(L("Reports “Motion detected” while the app is open or briefly running in the background."))
                 }
 
                 Section {
-                    TextField("Thema (z. B. mein-ruview-4711)", text: binding(\.ntfyTopic))
+                    TextField(L("Topic (e.g. my-ruview-4711)"), text: binding(\.ntfyTopic))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Server", text: binding(\.ntfyServer))
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    Stepper("Abstand: \(draft!.notifyCooldownS) s", value: binding(\.notifyCooldownS), in: 5...3600, step: 5)
-                    Button("Push-Test senden") { Task { await client.command("test_notification") } }
-                    Toggle("Status für Fernzugriff senden", isOn: Binding(
+                    Stepper(L("Interval: %@ s", "\(draft!.notifyCooldownS)"), value: binding(\.notifyCooldownS), in: 5...3600, step: 5)
+                    Button(L("Send push test")) { Task { await client.command("test_notification") } }
+                    Toggle(L("Send status for remote access"), isOn: Binding(
                         get: { draft?.remoteEnabled ?? true },
                         set: { draft?.remoteEnabled = $0 }))
-                    Stepper("Status alle \((draft?.remoteIntervalS ?? 600) / 60) Min",
+                    Stepper(L("Status every %@ min", "\((draft?.remoteIntervalS ?? 600) / 60)"),
                             value: Binding(get: { draft?.remoteIntervalS ?? 600 }, set: { draft?.remoteIntervalS = $0 }),
                             in: 60...3600, step: 60)
-                } header: { Text("Push, auch wenn die App geschlossen ist (ntfy)") } footer: {
-                    Text("Der Sensor sendet selbst eine Push-Nachricht über ntfy.sh. Installiere die kostenlose App „ntfy“ und abonniere dort dasselbe Thema. Wähle ein schwer zu erratendes Thema.")
+                } header: { Text(L("Push even when the app is closed (ntfy)")) } footer: {
+                    Text(L("The sensor itself sends a push message via ntfy.sh. Install the free “ntfy” app and subscribe to the same topic there. Choose a topic that is hard to guess."))
                 }
 
                 Section {
-                    Toggle("INA219-Strommesser verwenden", isOn: binding(\.ina219Enabled))
+                    Toggle(L("Use INA219 power meter"), isOn: binding(\.ina219Enabled))
                     if draft!.ina219Enabled {
                         Stepper("SDA: GPIO \(draft!.ina219Sda)", value: binding(\.ina219Sda), in: 0...23)
                         Stepper("SCL: GPIO \(draft!.ina219Scl)", value: binding(\.ina219Scl), in: 0...23)
@@ -80,13 +90,13 @@ struct SettingsView: View {
                         }
                     } else {
                         HStack {
-                            Text("Versorgungsspannung (V)")
+                            Text(L("Supply voltage (V)"))
                             TextField("5.0", value: binding(\.supplyVoltage), format: .number)
                                 .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                         }
                     }
-                } header: { Text("Strommessung") } footer: {
-                    Text("Ohne INA219 wird der Verbrauch aus Funkaktivität, Sendeleistung und LED geschätzt.")
+                } header: { Text(L("Power measurement")) } footer: {
+                    Text(L("Without an INA219 the consumption is estimated from radio activity, transmit power and LED."))
                 }
 
                 Section {
@@ -101,24 +111,24 @@ struct SettingsView: View {
                     } label: {
                         HStack {
                             Spacer()
-                            if saving { ProgressView() } else { Text("Auf Sensor speichern").bold() }
+                            if saving { ProgressView() } else { Text(L("Save to sensor")).bold() }
                             Spacer()
                         }
                     }
                     .disabled(draft == client.config || saving)
-                    Button("Änderungen verwerfen") { draft = client.config }
+                    Button(L("Discard changes")) { draft = client.config }
                         .disabled(draft == client.config)
                 }
             } else {
-                Section { Text("Einstellungen werden geladen …").foregroundStyle(.secondary) }
+                Section { Text(L("Loading settings …")).foregroundStyle(.secondary) }
             }
 
-            Section("Hilfe") {
-                NavigationLink { HelpView() } label: { Label("Anleitung & Tipps", systemImage: "questionmark.circle") }
-                KeyValueRow(key: "App-Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+            Section(L("Help")) {
+                NavigationLink { HelpView() } label: { Label(L("Guide & tips"), systemImage: "questionmark.circle") }
+                KeyValueRow(key: L("App version"), value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
             }
         }
-        .navigationTitle("Einstellungen")
+        .navigationTitle(L("Settings"))
         .sensorToolbar()
         .task {
             if client.config == nil { await client.loadConfig() }

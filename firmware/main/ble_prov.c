@@ -99,6 +99,14 @@ static int chr_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt 
         if (cJSON_IsString(it = cJSON_GetObjectItem(j, "cmd"))) strlcpy(c.cmd, it->valuestring, sizeof(c.cmd));
         if (cJSON_IsString(it = cJSON_GetObjectItem(j, "ssid"))) strlcpy(c.ssid, it->valuestring, sizeof(c.ssid));
         if (cJSON_IsString(it = cJSON_GetObjectItem(j, "pass"))) strlcpy(c.pass, it->valuestring, sizeof(c.pass));
+        if (cJSON_IsString(it = cJSON_GetObjectItem(j, "lang"))) {   /* app language for status texts */
+            ruview_config_t cfg;
+            config_get(&cfg);
+            if (strncmp(cfg.lang, it->valuestring, sizeof(cfg.lang)) != 0) {
+                strlcpy(cfg.lang, it->valuestring, sizeof(cfg.lang));
+                config_set(&cfg);
+            }
+        }
         cJSON_Delete(j);
         xQueueSend(s_cmdq, &c, 0);
         return 0;
@@ -129,7 +137,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
     case BLE_GAP_EVENT_CONNECT:
         if (ev->connect.status == 0) {
             s_conn = ev->connect.conn_handle;
-            ESP_LOGI(TAG, "App verbunden");
+            ESP_LOGI(TAG, "App connected");
         } else if (s_running) {
             advertise();
         }
@@ -173,10 +181,10 @@ static void on_sync(void)
     ble_hs_util_ensure_addr(0);
     ble_hs_id_infer_auto(0, &s_addr_type);
     advertise();
-    ESP_LOGI(TAG, "Bluetooth-Kopplung aktiv als '%s'", s_name);
+    ESP_LOGI(TAG, "Bluetooth provisioning active as '%s'", s_name);
 }
 
-static void on_reset(int reason) { ESP_LOGW(TAG, "BLE-Reset %d", reason); }
+static void on_reset(int reason) { ESP_LOGW(TAG, "BLE reset %d", reason); }
 
 static void host_task(void *arg)
 {
@@ -190,14 +198,14 @@ static void ble_stop(void)
     s_running = false;
     ble_gap_adv_stop();
     if (nimble_port_stop() == 0) nimble_port_deinit();
-    ESP_LOGI(TAG, "Bluetooth-Kopplung beendet");
+    ESP_LOGI(TAG, "Bluetooth provisioning stopped");
 }
 
 static void do_scan(void)
 {
-    set_state(P_SCANNING, "Suche WLAN-Netze");
+    set_state(P_SCANNING, TR("Scanning WiFi networks", "Suche WLAN-Netze"));
     wifi_scan_entry_t *list = calloc(20, sizeof(wifi_scan_entry_t));
-    if (!list) { set_state(P_FAILED, "Kein Speicher"); return; }
+    if (!list) { set_state(P_FAILED, TR("Out of memory", "Kein Speicher")); return; }
     int n = wifi_mgr_scan(list, 20);
     cJSON *arr = cJSON_CreateArray();
     int added = 0;
@@ -213,7 +221,7 @@ static void do_scan(void)
         cJSON_AddItemToArray(arr, e);
         added++;
         if (cJSON_PrintPreallocated(arr, s_tmp, sizeof(s_tmp) - 8, false) == 0) {
-            cJSON_DeleteItemFromArray(arr, cJSON_GetArraySize(arr) - 1);   /* zu lang */
+            cJSON_DeleteItemFromArray(arr, cJSON_GetArraySize(arr) - 1);   /* too long */
             break;
         }
     }
@@ -225,10 +233,10 @@ static void do_scan(void)
 
 static void do_connect(const pcmd_t *c)
 {
-    if (!c->ssid[0]) { set_state(P_FAILED, "SSID fehlt"); return; }
+    if (!c->ssid[0]) { set_state(P_FAILED, TR("SSID missing", "SSID fehlt")); return; }
     strlcpy(s_ssid, c->ssid, sizeof(s_ssid));
     char m[64];
-    snprintf(m, sizeof(m), "Verbinde mit %s", c->ssid);
+    snprintf(m, sizeof(m), TR("Connecting to %s", "Verbinde mit %s"), c->ssid);
     set_state(P_CONNECTING, m);
     wifi_mgr_connect(c->ssid, c->pass);
 
@@ -248,9 +256,9 @@ static void do_connect(const pcmd_t *c)
         bool auth = r == WIFI_REASON_AUTH_FAIL || r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
                     r == WIFI_REASON_HANDSHAKE_TIMEOUT || r == WIFI_REASON_MIC_FAILURE ||
                     r == WIFI_REASON_CONNECTION_FAIL;
-        if (el > 12000000 && auth) { set_state(P_FAILED, "Falsches Passwort?"); return; }
-        if (el > 12000000 && r == WIFI_REASON_NO_AP_FOUND) { set_state(P_FAILED, "Netz nicht gefunden (nur 2,4 GHz)"); return; }
-        if (el > 30000000) { set_state(P_FAILED, "Zeitueberschreitung"); return; }
+        if (el > 12000000 && auth) { set_state(P_FAILED, TR("Wrong password?", "Falsches Passwort?")); return; }
+        if (el > 12000000 && r == WIFI_REASON_NO_AP_FOUND) { set_state(P_FAILED, TR("Network not found (2.4 GHz only)", "Netz nicht gefunden (nur 2,4 GHz)")); return; }
+        if (el > 30000000) { set_state(P_FAILED, TR("Timed out", "Zeitüberschreitung")); return; }
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
@@ -277,7 +285,7 @@ void ble_prov_start(void)
     snprintf(s_name, sizeof(s_name), "RuView-%02X%02X", mac[4], mac[5]);
 
     if (nimble_port_init() != ESP_OK) {
-        ESP_LOGE(TAG, "NimBLE-Init fehlgeschlagen");
+        ESP_LOGE(TAG, "NimBLE init failed");
         return;
     }
     ble_hs_cfg.sync_cb = on_sync;
@@ -286,7 +294,7 @@ void ble_prov_start(void)
     ble_svc_gatt_init();
     ble_svc_gap_device_name_set(s_name);
     if (ble_gatts_count_cfg(SVCS) != 0 || ble_gatts_add_svcs(SVCS) != 0) {
-        ESP_LOGE(TAG, "GATT-Service konnte nicht angelegt werden");
+        ESP_LOGE(TAG, "Could not register GATT service");
         return;
     }
     s_cmdq = xQueueCreate(4, sizeof(pcmd_t));

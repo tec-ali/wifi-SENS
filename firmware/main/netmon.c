@@ -1,4 +1,4 @@
-/* Internet-Check + Push-Benachrichtigungen ueber ntfy (https://ntfy.sh) */
+/* Internet check + push notifications via ntfy (https://ntfy.sh) */
 #include "netmon.h"
 #include <string.h>
 #include <stdio.h>
@@ -86,14 +86,14 @@ static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char 
     int status = esp_http_client_get_status_code(h);
     esp_http_client_cleanup(h);
     bool ok = err == ESP_OK && status >= 200 && status < 300;
-    if (!ok) ESP_LOGW(TAG, "ntfy fehlgeschlagen: %s / %d", esp_err_to_name(err), status);
+    if (!ok) ESP_LOGW(TAG, "ntfy failed: %s / %d", esp_err_to_name(err), status);
     ruview_state_t *st = state_lock();
     st->ntfy_ok = ok;
     state_unlock();
     return ok;
 }
 
-/* Kompakter Status fuer die App unterwegs: POST <server>/<topic>-status */
+/* Compact status for the app when away: POST <server>/<topic>-status */
 static int64_t s_last_status_us = -1000000000000LL;
 
 static void send_status(const ruview_config_t *cfg, const char *ev)
@@ -143,7 +143,7 @@ static void send_status(const ruview_config_t *cfg, const char *ev)
     esp_http_client_cleanup(h);
     free(body);
     if (err != ESP_OK || code < 200 || code >= 300) {
-        ESP_LOGW(TAG, "Status-Upload fehlgeschlagen: %s / %d", esp_err_to_name(err), code);
+        ESP_LOGW(TAG, "Status upload failed: %s / %d", esp_err_to_name(err), code);
     }
     s_last_status_us = esp_timer_get_time();
 }
@@ -163,11 +163,11 @@ static void netmon_task(void *arg)
             send_status(&cfg, "motion");
             if (now - s_last_push_us >= (int64_t)cfg.notify_cooldown_s * 1000000LL) {
                 char msg[96];
-                snprintf(msg, sizeof(msg), "%s: Bewegung erkannt (Staerke %.0f %%)", cfg.device_name, e.level);
-                if (send_ntfy(&cfg, "Bewegung erkannt", msg, "warning,walking")) s_last_push_us = now;
+                snprintf(msg, sizeof(msg), TR("%s: motion detected (level %.0f %%)", "%s: Bewegung erkannt (Stärke %.0f %%)"), cfg.device_name, e.level);
+                if (send_ntfy(&cfg, TR("Motion detected", "Bewegung erkannt"), msg, "warning,walking")) s_last_push_us = now;
             }
         } else if (got && e.type == EV_TEST) {
-            send_ntfy(&cfg, "RuView Test", "Testbenachrichtigung von RuView", "white_check_mark");
+            send_ntfy(&cfg, "RuView Test", TR("Test notification from RuView", "Testbenachrichtigung von RuView"), "white_check_mark");
             send_status(&cfg, "status");
         } else if (got && e.type == EV_CLEAR) {
             if (now - s_last_status_us >= 5000000LL) send_status(&cfg, "clear");
