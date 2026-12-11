@@ -24,6 +24,12 @@
 
 Flash only **ruview-c6-app.bin** at address **0x10000**. This keeps the sensor's settings (WiFi, ntfy topic, calibration, pairing). `ruview-c6-full.bin` at 0x0 erases them; the app then restores the ntfy topic automatically.
 
+### New in 1.4.4
+
+- Far fewer ntfy messages: status for remote access every 30 min by default, motion/clear status at most every 10 min, alert cooldown 5 min by default. ntfy.sh allows about 250 messages per day per internet connection
+- On "HTTP 429" (limit reached) the sensor pauses status uploads for an hour so motion alerts still get through
+- Missing ntfy topic is shown as a push error
+
 ### New in 1.4.3
 
 - Push via ntfy: TLS now needs much less memory, uses the full certificate bundle and is more reliable

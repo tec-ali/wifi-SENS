@@ -39,14 +39,14 @@ void config_defaults(ruview_config_t *c)
     c->led_enabled       = true;
     c->led_brightness    = 20;
     strlcpy(c->ntfy_server, "https://ntfy.sh", sizeof(c->ntfy_server));
-    c->notify_cooldown_s = 60;
+    c->notify_cooldown_s = 300;
     c->ina219_enabled    = false;
     c->ina219_sda        = 6;
     c->ina219_scl        = 7;
     c->ina219_shunt_ohm  = 0.1f;
     c->supply_voltage    = 5.0f;
     c->remote_enabled    = true;
-    c->remote_interval_s = 600;
+    c->remote_interval_s = 1800;
     strlcpy(c->lang, "en", sizeof(c->lang));
 }
 
@@ -71,7 +71,7 @@ static void clamp_cfg(ruview_config_t *c)
     c->ina219_scl        = clampi(c->ina219_scl, 0, 30);
     c->ina219_shunt_ohm  = clampf(c->ina219_shunt_ohm, 0.001f, 10.0f);
     c->supply_voltage    = clampf(c->supply_voltage, 1.0f, 24.0f);
-    c->remote_interval_s = clampi(c->remote_interval_s, 60, 3600);
+    c->remote_interval_s = clampi(c->remote_interval_s, 600, 7200);
 }
 
 static esp_err_t save(const ruview_config_t *c)
