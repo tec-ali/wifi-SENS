@@ -69,7 +69,13 @@ static void check_internet(void)
 
 static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char *msg, const char *tags)
 {
-    if (!cfg->ntfy_topic[0]) return false;
+    if (!cfg->ntfy_topic[0]) {
+        ruview_state_t *st = state_lock();
+        st->ntfy_ok = false;
+        strlcpy(st->ntfy_err, "no topic set", sizeof(st->ntfy_err));
+        state_unlock();
+        return false;
+    }
     char url[160];
     snprintf(url, sizeof(url), "%s/%s", cfg->ntfy_server, cfg->ntfy_topic);
     esp_http_client_config_t c = {
