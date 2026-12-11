@@ -20,6 +20,23 @@
 3. **Pair:** open the app → **Pair a new sensor via Bluetooth** → choose the sensor → choose WiFi → password → *Connect*.
 4. **Calibrate:** leave the room → *Control → Calibrate empty room*.
 
+### Updating an existing sensor
+
+Flash only **ruview-c6-app.bin** at address **0x10000**. This keeps the sensor's settings (WiFi, ntfy topic, calibration, pairing). `ruview-c6-full.bin` at 0x0 erases them; the app then restores the ntfy topic automatically.
+
+### New in 1.4.4
+
+- Far fewer ntfy messages: status for remote access every 30 min by default, motion/clear status at most every 10 min, alert cooldown 5 min by default. ntfy.sh allows about 250 messages per day per internet connection
+- On "HTTP 429" (limit reached) the sensor pauses status uploads for an hour so motion alerts still get through
+- Missing ntfy topic is shown as a push error
+- App: a reset sensor that is paired again gets the last ntfy topic automatically, so push keeps working after every update
+
+### New in 1.4.3
+
+- Push via ntfy: TLS now needs much less memory, uses the full certificate bundle and is more reliable
+- Network tab shows the exact push error if sending fails
+- App restores the ntfy topic and remote access after a full flash
+
 ### New in 1.4.0
 - **English & German:** the whole app is now in English, with an in-app switch (*Settings → Language*: System / English / Deutsch).
 - The sensors follow the app language for push messages, status texts and the setup page messages (firmware 1.4).

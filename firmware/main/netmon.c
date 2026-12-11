@@ -7,6 +7,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "esp_http_client.h"
+#include "esp_heap_caps.h"
 #include "esp_crt_bundle.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -66,9 +67,26 @@ static void check_internet(void)
     state_unlock();
 }
 
+/* ntfy.sh allows ~250 messages per day per IP address. On HTTP 429 we pause
+ * all status uploads for an hour so that real motion alerts still get through. */
+#define NTFY_BACKOFF_US   (3600LL * 1000000LL)
+#define EVENT_STATUS_GAP_US (600LL * 1000000LL)   /* motion/clear status at most every 10 min */
+static int64_t s_backoff_until_us;
+
+static void note_rate_limit(int status)
+{
+    if (status == 429) s_backoff_until_us = esp_timer_get_time() + NTFY_BACKOFF_US;
+}
+
 static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char *msg, const char *tags)
 {
-    if (!cfg->ntfy_topic[0]) return false;
+    if (!cfg->ntfy_topic[0]) {
+        ruview_state_t *st = state_lock();
+        st->ntfy_ok = false;
+        strlcpy(st->ntfy_err, "no topic set", sizeof(st->ntfy_err));
+        state_unlock();
+        return false;
+    }
     char url[160];
     snprintf(url, sizeof(url), "%s/%s", cfg->ntfy_server, cfg->ntfy_topic);
     esp_http_client_config_t c = {
@@ -77,7 +95,10 @@ static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char 
         .timeout_ms = 8000,
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
+    size_t heap_before = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    size_t block_before = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
     esp_http_client_handle_t h = esp_http_client_init(&c);
+    if (!h) return false;
     esp_http_client_set_header(h, "Title", title);
     esp_http_client_set_header(h, "Tags", tags);
     esp_http_client_set_header(h, "Priority", "high");
@@ -86,9 +107,18 @@ static bool send_ntfy(const ruview_config_t *cfg, const char *title, const char 
     int status = esp_http_client_get_status_code(h);
     esp_http_client_cleanup(h);
     bool ok = err == ESP_OK && status >= 200 && status < 300;
-    if (!ok) ESP_LOGW(TAG, "ntfy failed: %s / %d", esp_err_to_name(err), status);
+    char why[64] = "";
+    if (!ok) {
+        if (err != ESP_OK) snprintf(why, sizeof(why), "%s (heap %u/%u KB)", esp_err_to_name(err),
+                                    (unsigned)(heap_before / 1024), (unsigned)(block_before / 1024));
+        else if (status == 429) snprintf(why, sizeof(why), "HTTP 429: ntfy.sh daily limit reached");
+        else snprintf(why, sizeof(why), "HTTP %d", status);
+        note_rate_limit(status);
+        ESP_LOGW(TAG, "ntfy failed: %s", why);
+    }
     ruview_state_t *st = state_lock();
     st->ntfy_ok = ok;
+    strlcpy(st->ntfy_err, why, sizeof(st->ntfy_err));
     state_unlock();
     return ok;
 }
@@ -99,6 +129,7 @@ static int64_t s_last_status_us = -1000000000000LL;
 static void send_status(const ruview_config_t *cfg, const char *ev)
 {
     if (!cfg->remote_enabled || !cfg->ntfy_topic[0]) return;
+    if (esp_timer_get_time() < s_backoff_until_us) return;
     ruview_state_t st;
     state_copy(&st);
     wifi_info_t w;
@@ -142,6 +173,7 @@ static void send_status(const ruview_config_t *cfg, const char *ev)
     int code = esp_http_client_get_status_code(h);
     esp_http_client_cleanup(h);
     free(body);
+    note_rate_limit(code);
     if (err != ESP_OK || code < 200 || code >= 300) {
         ESP_LOGW(TAG, "Status upload failed: %s / %d", esp_err_to_name(err), code);
     }
@@ -160,7 +192,7 @@ static void netmon_task(void *arg)
         config_get(&cfg);
 
         if (got && e.type == EV_MOTION) {
-            send_status(&cfg, "motion");
+            if (now - s_last_status_us >= EVENT_STATUS_GAP_US) send_status(&cfg, "motion");
             if (now - s_last_push_us >= (int64_t)cfg.notify_cooldown_s * 1000000LL) {
                 char msg[96];
                 snprintf(msg, sizeof(msg), TR("%s: motion detected (level %.0f %%)", "%s: Bewegung erkannt (Stärke %.0f %%)"), cfg.device_name, e.level);
@@ -170,7 +202,7 @@ static void netmon_task(void *arg)
             send_ntfy(&cfg, "RuView Test", TR("Test notification from RuView", "Testbenachrichtigung von RuView"), "white_check_mark");
             send_status(&cfg, "status");
         } else if (got && e.type == EV_CLEAR) {
-            if (now - s_last_status_us >= 5000000LL) send_status(&cfg, "clear");
+            if (now - s_last_status_us >= EVENT_STATUS_GAP_US) send_status(&cfg, "clear");
         } else if (got && e.type == EV_STATUS) {
             send_status(&cfg, "status");
         }

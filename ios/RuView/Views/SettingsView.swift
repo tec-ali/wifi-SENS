@@ -72,9 +72,9 @@ struct SettingsView: View {
                     Toggle(L("Send status for remote access"), isOn: Binding(
                         get: { draft?.remoteEnabled ?? true },
                         set: { draft?.remoteEnabled = $0 }))
-                    Stepper(L("Status every %@ min", "\((draft?.remoteIntervalS ?? 600) / 60)"),
-                            value: Binding(get: { draft?.remoteIntervalS ?? 600 }, set: { draft?.remoteIntervalS = $0 }),
-                            in: 60...3600, step: 60)
+                    Stepper(L("Status every %@ min", "\((draft?.remoteIntervalS ?? 1800) / 60)"),
+                            value: Binding(get: { draft?.remoteIntervalS ?? 1800 }, set: { draft?.remoteIntervalS = $0 }),
+                            in: 600...7200, step: 600)
                 } header: { Text(L("Push even when the app is closed (ntfy)")) } footer: {
                     Text(L("The sensor itself sends a push message via ntfy.sh. Install the free “ntfy” app and subscribe to the same topic there. Choose a topic that is hard to guess."))
                 }

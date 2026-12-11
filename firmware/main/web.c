@@ -287,6 +287,7 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON_AddBoolToObject(n, "internet", s.internet_ok);
     cJSON_AddNumberToObject(n, "internet_ms", s.internet_ms);
     cJSON_AddBoolToObject(n, "ntfy_ok", s.ntfy_ok);
+    cJSON_AddStringToObject(n, "ntfy_err", s.ntfy_err);
     return send_json(req, j);
 }
 

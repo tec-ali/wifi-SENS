@@ -129,6 +129,7 @@ struct DeviceStatus: Decodable, Equatable {
         var internet: Bool
         var internetMs: Int
         var ntfyOk: Bool
+        var ntfyErr: String?
     }
 }
 
