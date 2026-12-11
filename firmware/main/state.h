@@ -41,6 +41,23 @@ typedef struct {
     float    voltage_v, current_ma, power_mw, energy_mwh;
     bool     power_measured;
 
+    /* Messstrecken: 0 = Router, 1 = Partner-ESP */
+    float    link_level[2];
+    float    link_index[2];
+    bool     link_motion[2];
+    float    link_rate[2];
+    float    link_breath_conf[2];
+
+    /* Partner */
+    bool     partner_configured;
+    bool     partner_seen;          /* ESP-NOW-Pakete in den letzten 5 s */
+    int64_t  partner_seen_us;
+    int8_t   partner_rssi;
+    float    partner_their_level;   /* was der Partner selbst misst */
+    bool     partner_their_motion;
+    bool     partner_their_presence;
+    char     partner_name[24];
+
     /* Netz */
     float    gw_rtt_ms;
     float    gw_loss_pct;

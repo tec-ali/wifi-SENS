@@ -17,6 +17,9 @@ struct SensorsView: View {
                 NavigationLink { AddSensorView(firstRun: false) } label: {
                     Label("Sensor hinzufügen", systemImage: "plus.circle.fill")
                 }
+                NavigationLink { PairingView() } label: {
+                    Label("Sensoren koppeln (genauer messen)", systemImage: "link")
+                }
             } header: { Text("Meine Sensoren") } footer: {
                 Text("Tippe auf einen Sensor, um Name oder Adresse zu ändern. Halten und ziehen zum Sortieren.")
             }

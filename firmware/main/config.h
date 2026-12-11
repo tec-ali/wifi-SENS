@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 
-#define RUVIEW_FW_VERSION "1.2.0"
+#define RUVIEW_FW_VERSION "1.3.0"
 
 typedef struct {
     char     device_name[32];
@@ -38,6 +38,10 @@ typedef struct {
     /* Fernzugriff: Status an <ntfy_topic>-status (ab v1.2, nur anhaengen!) */
     bool     remote_enabled;
     uint16_t remote_interval_s;
+
+    /* Kopplung mit einem zweiten Sensor (ab v1.3, nur anhaengen!) */
+    uint8_t  partner_mac[6];   /* 00:00:.. = nicht gekoppelt */
+    float    baseline_partner; /* Grundrauschen der Partner-Strecke */
 } ruview_config_t;
 
 void      config_init(void);
