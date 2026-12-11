@@ -41,7 +41,6 @@ enum Lang {
     static var isGerman: Bool { code == "de" }
 
     /// Language for texts the sensor sends itself.
-    static var sensorCode: String { code }
 
     static var locale: Locale { Locale(identifier: code) }
 }

@@ -86,7 +86,7 @@ static void start_ping(uint16_t hz)
 {
     esp_ping_config_t pc = ESP_PING_DEFAULT_CONFIG();
     ip_addr_t target = { 0 };
-    target.type = IPADDR_TYPE_V4;
+    IP_SET_TYPE_VAL(target, IPADDR_TYPE_V4);
     ip_2_ip4(&target)->addr = s_gw;
     pc.target_addr = target;
     pc.count = ESP_PING_COUNT_INFINITE;

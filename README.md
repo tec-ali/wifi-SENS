@@ -30,7 +30,7 @@ tools/      Flash scripts
 | Remote access: see motion and values while away | ✅ | sends status via ntfy |
 | Animated overview, menu, reorder/hide cards | ✅ | |
 | 3D live view & pairing of two sensors (ESP-NOW) | ✅ | ✅ |
-| App in English or German (*Settings → Language*) | ✅ | push texts in the same language |
+| App in English or German (*Settings → Language*) | ✅ | push notifications are always in English |
 | Welcome tour on first launch | ✅ | |
 
 ## 1. Get the files

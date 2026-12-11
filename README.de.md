@@ -29,7 +29,7 @@ ios/        SwiftUI-App (XcodeGen-Projekt)
 | Fernzugriff: Bewegung & Werte auch unterwegs sehen | ✅ | sendet Status über ntfy |
 | Animierte Übersicht, Menü, Karten verschieben/ausblenden | ✅ | |
 | 3D-Live-Ansicht & Kopplung zweier Sensoren (ESP-NOW) | ✅ | ✅ |
-| App auf Deutsch oder Englisch (*Einstellungen → Sprache*) | ✅ | Push-Texte in derselben Sprache |
+| App auf Deutsch oder Englisch (*Einstellungen → Sprache*) | ✅ | Push-Nachrichten immer auf Englisch |
 | Einführung beim ersten Start | ✅ | |
 
 ## 1. Dateien holen

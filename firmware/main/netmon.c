@@ -195,11 +195,11 @@ static void netmon_task(void *arg)
             if (now - s_last_status_us >= EVENT_STATUS_GAP_US) send_status(&cfg, "motion");
             if (now - s_last_push_us >= (int64_t)cfg.notify_cooldown_s * 1000000LL) {
                 char msg[96];
-                snprintf(msg, sizeof(msg), TR("%s: motion detected (level %.0f %%)", "%s: Bewegung erkannt (Stärke %.0f %%)"), cfg.device_name, e.level);
-                if (send_ntfy(&cfg, TR("Motion detected", "Bewegung erkannt"), msg, "warning,walking")) s_last_push_us = now;
+                snprintf(msg, sizeof(msg), "%s: motion detected (level %.0f %%)", cfg.device_name, e.level);
+                if (send_ntfy(&cfg, "Motion detected", msg, "warning,walking")) s_last_push_us = now;
             }
         } else if (got && e.type == EV_TEST) {
-            send_ntfy(&cfg, "RuView Test", TR("Test notification from RuView", "Testbenachrichtigung von RuView"), "white_check_mark");
+            send_ntfy(&cfg, "RuView Test", "Test notification from RuView", "white_check_mark");
             send_status(&cfg, "status");
         } else if (got && e.type == EV_CLEAR) {
             if (now - s_last_status_us >= EVENT_STATUS_GAP_US) send_status(&cfg, "clear");

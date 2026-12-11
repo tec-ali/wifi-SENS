@@ -115,15 +115,15 @@ static const char *vitals_str(vitals_state_t v)
 static const char *reset_reason_str(void)
 {
     switch (esp_reset_reason()) {
-    case ESP_RST_POWERON: return TR("Power on", "Einschalten");
-    case ESP_RST_SW: return TR("Software restart", "Software-Neustart");
-    case ESP_RST_PANIC: return TR("Crash", "Absturz");
+    case ESP_RST_POWERON: return "Power on";
+    case ESP_RST_SW: return "Software restart";
+    case ESP_RST_PANIC: return "Crash";
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
     case ESP_RST_WDT: return "Watchdog";
-    case ESP_RST_BROWNOUT: return TR("Brownout", "Unterspannung");
+    case ESP_RST_BROWNOUT: return "Brownout";
     case ESP_RST_DEEPSLEEP: return "Deep-Sleep";
-    default: return TR("Other", "Sonstiges");
+    default: return "Other";
     }
 }
 
@@ -157,7 +157,6 @@ static cJSON *config_json(const ruview_config_t *c)
     static const uint8_t zero[6] = { 0 };
     if (memcmp(c->partner_mac, zero, 6) != 0) snprintf(pm, sizeof(pm), MACSTR, MAC2STR(c->partner_mac));
     cJSON_AddStringToObject(j, "partner_mac", pm);
-    cJSON_AddStringToObject(j, "lang", c->lang);
     cJSON_AddNumberToObject(j, "threshold_index", dsp_threshold(c->range_m, c->sensitivity));
     return j;
 }
@@ -323,7 +322,6 @@ static esp_err_t h_config_post(httpd_req_t *req)
     SET_NUM("led_brightness", led_brightness);
     SET_STR("ntfy_server", ntfy_server);
     SET_STR("ntfy_topic", ntfy_topic);
-    SET_STR("lang", lang);
     SET_NUM("notify_cooldown_s", notify_cooldown_s);
     SET_BOOL("ina219_enabled", ina219_enabled);
     SET_NUM("ina219_sda", ina219_sda);
@@ -388,7 +386,7 @@ static esp_err_t h_wifi(httpd_req_t *req)
     cJSON_Delete(in);
     cJSON *r = cJSON_CreateObject();
     cJSON_AddBoolToObject(r, "ok", true);
-    cJSON_AddStringToObject(r, "info", TR("Saved, restarting", "Gespeichert, Neustart"));
+    cJSON_AddStringToObject(r, "info", "Saved, restarting");
     schedule_restart();
     return send_json(req, r);
 }
@@ -404,14 +402,14 @@ static esp_err_t h_command(httpd_req_t *req)
     bool ok = true;
     const char *info = "";
 
-    if (!strcmp(c, "restart"))                 { schedule_restart(); info = TR("Restarting", "Neustart"); }
-    else if (!strcmp(c, "calibrate"))          { dsp_start_calibration(secs ? secs : 15); info = TR("Calibrating - leave the room", "Kalibrierung läuft - Raum verlassen"); }
-    else if (!strcmp(c, "calibration_reset"))  { dsp_reset_calibration(); info = TR("Automatic noise floor", "Automatisches Grundrauschen"); }
-    else if (!strcmp(c, "identify"))           { led_identify(secs ? secs : 5); info = TR("LED blinking", "LED blinkt"); }
-    else if (!strcmp(c, "reset_energy"))       { power_reset_energy(); info = TR("Energy counter reset", "Energiezähler zurückgesetzt"); }
-    else if (!strcmp(c, "test_notification"))  { netmon_test_notification(); info = TR("Test message sent", "Testnachricht gesendet"); }
-    else if (!strcmp(c, "factory_reset"))      { config_factory_reset(); schedule_restart(); info = TR("Factory reset, restarting", "Werkseinstellungen, Neustart"); }
-    else { ok = false; info = TR("Unknown command", "Unbekannter Befehl"); }
+    if (!strcmp(c, "restart"))                 { schedule_restart(); info = "Restarting"; }
+    else if (!strcmp(c, "calibrate"))          { dsp_start_calibration(secs ? secs : 15); info = "Calibrating - leave the room"; }
+    else if (!strcmp(c, "calibration_reset"))  { dsp_reset_calibration(); info = "Automatic noise floor"; }
+    else if (!strcmp(c, "identify"))           { led_identify(secs ? secs : 5); info = "LED blinking"; }
+    else if (!strcmp(c, "reset_energy"))       { power_reset_energy(); info = "Energy counter reset"; }
+    else if (!strcmp(c, "test_notification"))  { netmon_test_notification(); info = "Test message sent"; }
+    else if (!strcmp(c, "factory_reset"))      { config_factory_reset(); schedule_restart(); info = "Factory reset, restarting"; }
+    else { ok = false; info = "Unknown command"; }
     cJSON_Delete(in);
 
     cJSON *r = cJSON_CreateObject();

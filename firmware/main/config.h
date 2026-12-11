@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 
-#define RUVIEW_FW_VERSION "1.4.4"
+#define RUVIEW_FW_VERSION "1.5.0"
 
 typedef struct {
     char     device_name[32];
@@ -43,16 +43,12 @@ typedef struct {
     uint8_t  partner_mac[6];   /* 00:00:.. = not paired */
     float    baseline_partner; /* noise floor of the partner link */
 
-    /* language of texts the sensor sends (since v1.4, append only!) */
-    char     lang[4];          /* "en" or "de" */
+    /* unused since v1.5.0 (was: text language); kept so stored settings stay compatible */
+    char     lang[4];
 } ruview_config_t;
 
 void      config_init(void);
 void      config_get(ruview_config_t *out);
 esp_err_t config_set(const ruview_config_t *in);   /* clamps + saves */
 void      config_defaults(ruview_config_t *c);
-bool      config_is_de(void);
-
-/* pick the text in the configured language */
-#define TR(en, de) (config_is_de() ? (de) : (en))
 void      config_factory_reset(void);

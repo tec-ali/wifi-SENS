@@ -24,6 +24,12 @@
 
 Flash only **ruview-c6-app.bin** at address **0x10000**. This keeps the sensor's settings (WiFi, ntfy topic, calibration, pairing). `ruview-c6-full.bin` at 0x0 erases them; the app then restores the ntfy topic automatically.
 
+### New in 1.5.0
+
+- Firmware about 16 % smaller (1.47 MB → 1.23 MB): optimized for size, IPv4 only, no more language switching on the sensor
+- Push notifications are always in English; the app still shows everything in German or English
+- Status messages from the sensor (Bluetooth setup, commands, last restart) are translated in the app
+
 ### New in 1.4.4
 
 - Far fewer ntfy messages: status for remote access every 30 min by default, motion/clear status at most every 10 min, alert cooldown 5 min by default. ntfy.sh allows about 250 messages per day per internet connection

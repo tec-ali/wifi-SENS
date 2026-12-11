@@ -158,7 +158,6 @@ struct DeviceConfig: Codable, Equatable {
     var remoteEnabled: Bool?
     var remoteIntervalS: Int?
     var partnerMac: String?
-    var lang: String?
     var thresholdIndex: Double?
 }
 
