@@ -15,6 +15,7 @@
 #include "netmon.h"
 #include "web.h"
 #include "ble_prov.h"
+#include "ota.h"
 
 #define TAG "main"
 
@@ -37,6 +38,7 @@ void app_main(void)
     netmon_start();
     web_start();
     ble_prov_start();
+    ota_start();
 
     TickType_t last = xTaskGetTickCount();
     uint32_t tick = 0;

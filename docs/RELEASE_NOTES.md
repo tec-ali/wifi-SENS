@@ -10,7 +10,8 @@
 | **ruview-c6-full.bin** | Complete firmware – flash at address **0x0** |
 | **flash.bat** / **flash.sh** | Flash scripts for Windows / macOS & Linux (put next to `ruview-c6-full.bin`) |
 | **Guide.md** / **Anleitung.md** | Full guide in English / German |
-| ruview-c6-app.bin, bootloader.bin, partition-table.bin, flash_args | Individual files for experts (`esptool … @flash_args`) |
+| ruview-c6-app.bin | Firmware update file – the sensor downloads it itself (*Settings → Firmware update*) |
+| bootloader.bin, partition-table.bin, ota_data_initial.bin, flash_args | Individual files for experts (`esptool … @flash_args`) |
 
 ### Quick start
 
@@ -22,7 +23,15 @@
 
 ### Updating an existing sensor
 
-Flash only **ruview-c6-app.bin** at address **0x10000**. This keeps the sensor's settings (WiFi, ntfy topic, calibration, pairing). `ruview-c6-full.bin` at 0x0 erases them; the app then restores the ntfy topic automatically.
+**From 1.6.0 on the sensor updates itself:** it checks GitHub every 6 hours, downloads a new release in the background and the app shows **Install update**. Settings are kept. If the new firmware does not start properly, the sensor automatically goes back to the previous one.
+
+**Once, when coming from 1.5.0 or older:** flash `ruview-c6-full.bin` at **0x0** (the flash layout changed). This resets the sensor; pair it again via Bluetooth.
+
+### New in 1.6.0
+
+- Firmware updates over WiFi: the sensor finds new GitHub releases, downloads them and installs them when you tap **Install update** in the app
+- Automatic rollback if a new firmware fails to start
+- One-time full flash needed (new flash layout with two firmware slots)
 
 ### New in 1.5.0
 

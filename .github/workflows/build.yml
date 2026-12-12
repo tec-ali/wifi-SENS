@@ -33,6 +33,7 @@ jobs:
           sudo cp firmware/build/ruview_c6.bin out/ruview-c6-app.bin
           sudo cp firmware/build/bootloader/bootloader.bin out/
           sudo cp firmware/build/partition_table/partition-table.bin out/
+          sudo cp firmware/build/ota_data_initial.bin out/
           sudo cp firmware/build/flash_args out/
           sudo chown -R $USER out
           sed -i 's#bootloader/bootloader.bin#bootloader.bin#; s#partition_table/partition-table.bin#partition-table.bin#; s#ruview_c6.bin#ruview-c6-app.bin#' out/flash_args

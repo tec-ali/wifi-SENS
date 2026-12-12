@@ -30,6 +30,7 @@ ios/        SwiftUI-App (XcodeGen-Projekt)
 | Animierte Übersicht, Menü, Karten verschieben/ausblenden | ✅ | |
 | 3D-Live-Ansicht & Kopplung zweier Sensoren (ESP-NOW) | ✅ | ✅ |
 | App auf Deutsch oder Englisch (*Einstellungen → Sprache*) | ✅ | Push-Nachrichten immer auf Englisch |
+| Firmware-Updates über WLAN aus den GitHub-Releases (*Einstellungen → Firmware-Update*) | ✅ | ein Tipp zum Installieren, automatisches Zurücksetzen bei Fehlern |
 | Einführung beim ersten Start | ✅ | |
 
 ## 1. Dateien holen

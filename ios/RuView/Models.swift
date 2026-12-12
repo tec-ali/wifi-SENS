@@ -91,6 +91,15 @@ struct DeviceStatus: Decodable, Equatable {
     var device: Device
     var wifi: WiFi
     var net: Net
+    var ota: OTA?            // firmware 1.6+
+
+    /// Firmware update from GitHub
+    struct OTA: Decodable, Equatable {
+        var state: String    // idle, checking, current, downloading, ready, installing, failed
+        var latest: String
+        var progress: Int
+        var err: String
+    }
 
     struct Device: Decodable, Equatable {
         var name: String

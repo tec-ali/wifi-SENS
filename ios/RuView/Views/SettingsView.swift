@@ -19,7 +19,7 @@ struct SettingsView: View {
                     Label(L("App language"), systemImage: "globe")
                 }
             } header: { Text(L("Language")) } footer: {
-                Text(L("Push messages from the sensors use the same language."))
+                Text(L("Push messages from the sensors are always in English."))
             }
             Section("Sensor") {
                 NavigationLink { SensorEditView(client: client) } label: {
@@ -32,6 +32,8 @@ struct SettingsView: View {
                     TextField(L("Device name"), text: binding(\.deviceName))
                 }
             }
+
+            FirmwareUpdateSection(client: client)
 
             if draft != nil {
                 Section {
