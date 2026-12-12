@@ -62,7 +62,9 @@ jobs:
             build > xcodebuild.log 2>&1 || true
           grep -E "error:" xcodebuild.log | sort -u | head -30 | sed 's/^/::error::/' || true
           grep -E "BUILD (SUCCEEDED|FAILED)" xcodebuild.log || true
-          test -d build/Release-iphoneos/RuView.app
+          # fail if the app was not really compiled (folder alone is not enough)
+          grep -q "BUILD SUCCEEDED" xcodebuild.log
+          test -f build/Release-iphoneos/RuView.app/RuView
       - name: Package IPA
         working-directory: ios
         run: |
@@ -70,6 +72,8 @@ jobs:
           cp -R build/Release-iphoneos/RuView.app Payload/
           zip -qry RuView.ipa Payload
           ls -la RuView.ipa
+          # a real app is several hundred KB
+          test $(stat -f%z RuView.ipa) -gt 200000
       - uses: actions/upload-artifact@v4
         with:
           name: RuView-ipa
