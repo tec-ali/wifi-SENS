@@ -29,6 +29,7 @@
 #include "power.h"
 #include "led.h"
 #include "netmon.h"
+#include "ota.h"
 #include "partner.h"
 #include "esp_mac.h"
 #include <stdio.h>
@@ -287,6 +288,14 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON_AddNumberToObject(n, "internet_ms", s.internet_ms);
     cJSON_AddBoolToObject(n, "ntfy_ok", s.ntfy_ok);
     cJSON_AddStringToObject(n, "ntfy_err", s.ntfy_err);
+
+    ota_info_t o;
+    ota_get_info(&o);
+    cJSON *u = cJSON_AddObjectToObject(j, "ota");
+    cJSON_AddStringToObject(u, "state", o.state);
+    cJSON_AddStringToObject(u, "latest", o.latest);
+    cJSON_AddNumberToObject(u, "progress", o.progress);
+    cJSON_AddStringToObject(u, "err", o.err);
     return send_json(req, j);
 }
 
@@ -408,6 +417,8 @@ static esp_err_t h_command(httpd_req_t *req)
     else if (!strcmp(c, "identify"))           { led_identify(secs ? secs : 5); info = "LED blinking"; }
     else if (!strcmp(c, "reset_energy"))       { power_reset_energy(); info = "Energy counter reset"; }
     else if (!strcmp(c, "test_notification"))  { netmon_test_notification(); info = "Test message sent"; }
+    else if (!strcmp(c, "ota_check"))          { ota_check_now(); info = "Checking for updates"; }
+    else if (!strcmp(c, "ota_install"))        { ok = ota_install(); info = ok ? "Installing update, restarting" : "No update downloaded yet"; }
     else if (!strcmp(c, "factory_reset"))      { config_factory_reset(); schedule_restart(); info = "Factory reset, restarting"; }
     else { ok = false; info = "Unknown command"; }
     cJSON_Delete(in);

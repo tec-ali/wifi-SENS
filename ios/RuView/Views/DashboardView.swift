@@ -74,6 +74,7 @@ struct DashboardView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     ModeBanner()
+                    UpdateReadyBanner(client: client)
                     ForEach(Array(layout.visible.enumerated()), id: \.element) { i, card in
                         cardView(card)
                             .opacity(appeared ? 1 : 0)
