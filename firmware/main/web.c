@@ -153,6 +153,8 @@ static cJSON *config_json(const ruview_config_t *c)
     cJSON_AddNumberToObject(j, "ina219_shunt_ohm", c->ina219_shunt_ohm);
     cJSON_AddNumberToObject(j, "supply_voltage", c->supply_voltage);
     cJSON_AddBoolToObject(j, "remote_enabled", c->remote_enabled);
+    cJSON_AddBoolToObject(j, "still_presence", c->still_presence);
+    cJSON_AddNumberToObject(j, "still_hold_s", c->still_hold_s);
     cJSON_AddNumberToObject(j, "remote_interval_s", c->remote_interval_s);
     char pm[18] = "";
     static const uint8_t zero[6] = { 0 };
@@ -173,6 +175,7 @@ static cJSON *live_json(void)
     cJSON_AddNumberToObject(j, "up", (double)(esp_timer_get_time() / 1000000));
     cJSON_AddBoolToObject(j, "motion", s.motion);
     cJSON_AddBoolToObject(j, "presence", s.presence);
+    cJSON_AddStringToObject(j, "presence_src", s.presence_src);
     cJSON_AddNumberToObject(j, "level", (int)(s.motion_level * 10) / 10.0);
     cJSON_AddNumberToObject(j, "index", (int)(s.motion_index * 100) / 100.0);
     cJSON_AddNumberToObject(j, "events", s.motion_events);
@@ -338,6 +341,8 @@ static esp_err_t h_config_post(httpd_req_t *req)
     SET_NUM("ina219_shunt_ohm", ina219_shunt_ohm);
     SET_NUM("supply_voltage", supply_voltage);
     SET_BOOL("remote_enabled", remote_enabled);
+    SET_BOOL("still_presence", still_presence);
+    SET_NUM("still_hold_s", still_hold_s);
     SET_NUM("remote_interval_s", remote_interval_s);
     cJSON *pmj = cJSON_GetObjectItem(in, "partner_mac");
     if (cJSON_IsString(pmj)) {

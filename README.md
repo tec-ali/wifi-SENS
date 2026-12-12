@@ -31,6 +31,7 @@ tools/      Flash scripts
 | Animated overview, menu, reorder/hide cards | ✅ | |
 | 3D live view & pairing of two sensors (ESP-NOW) | ✅ | ✅ |
 | App in English or German (*Settings → Language*) | ✅ | push notifications are always in English |
+| Presence of people who sit or sleep still (*Control → Presence*) | ✅ | uses tiny movements and breathing |
 | Firmware updates over WiFi from GitHub releases (*Settings → Firmware update*) | ✅ | one tap to install, automatic rollback |
 | Welcome tour on first launch | ✅ | |
 

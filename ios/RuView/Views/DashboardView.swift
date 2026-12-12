@@ -275,6 +275,11 @@ struct MotionStatusCard: View {
                     Text(motion ? L("Motion detected") : (presence ? L("Person present") : L("No motion")))
                         .font(.title3.weight(.bold))
                         .contentTransition(.opacity)
+                    if presence && !motion, let src = l?.presenceSrc, src == "breath" || src == "micro" {
+                        Label(src == "breath" ? L("Sitting still · breathing detected") : L("Sitting still · tiny movements"),
+                              systemImage: src == "breath" ? "lungs.fill" : "hand.raised.fingers.spread")
+                            .font(.caption).foregroundStyle(.teal)
+                    }
                     HStack(spacing: 4) {
                         Text(L("Level"))
                         Text("\(Int(l?.level ?? 0))")
