@@ -25,6 +25,7 @@
 #include "config.h"
 #include "state.h"
 #include "netmon.h"
+#include "vitals.h"
 
 #define TAG "dsp"
 
@@ -33,10 +34,6 @@
 #define VFS         10.0f
 #define VN          256
 #define VSC         16
-#define K_LO        3
-#define K_BR_HI     15
-#define K_HR_LO     19
-#define K_HR_HI     51
 /* Continuous "motion" for this long -> the noise floor has changed
  * (router moved, fan, device repositioned ...) -> recalibrate automatically */
 #define STUCK_US    (180LL * 1000000LL)
@@ -54,6 +51,7 @@ typedef struct {
     /* vital signal */
     float    vbuf[VSC][VN];
     int      vpos, vcnt;
+    int      vn;              /* samples used for the last vital estimate */
     float    bin_acc[VSC];
     int      bin_n;
     int64_t  bin_start;
@@ -80,9 +78,6 @@ typedef struct {
 
 static link_t s_link[NLINKS];
 static QueueHandle_t s_q;
-static float   s_cos[VN], s_sin[VN], s_hann[VN];
-static float   s_x[VN];
-static float   s_spec[K_HR_HI + 2];
 
 static bool    s_motion_state;
 static int64_t s_last_motion_us = -100000000LL;
@@ -364,104 +359,59 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
     if (!s_motion_state && was) netmon_motion_clear();
 }
 
-static void detrend_window(link_t *L, int j)
-{
-    float sx = 0, sxy = 0;
-    const float n = VN, mx = (VN - 1) / 2.0f;
-    for (int i = 0; i < VN; i++) {
-        s_x[i] = L->vbuf[j][(L->vpos + i) % VN];
-        sx += s_x[i];
-    }
-    float my = sx / n;
-    float sxx = 0;
-    for (int i = 0; i < VN; i++) {
-        sxy += (i - mx) * (s_x[i] - my);
-        sxx += (i - mx) * (i - mx);
-    }
-    float slope = sxy / sxx;
-    for (int i = 0; i < VN; i++) s_x[i] = (s_x[i] - my - slope * (i - mx)) * s_hann[i];
-}
-
-static float peak_interp(const float *p, int k)
-{
-    float a = p[k - 1], b = p[k], c = p[k + 1];
-    float d = a - 2 * b + c;
-    if (fabsf(d) < 1e-12f) return k;
-    float off = 0.5f * (a - c) / d;
-    if (off > 0.5f) off = 0.5f;
-    if (off < -0.5f) off = -0.5f;
-    return k + off;
-}
-
-static float conf_from_ratio(float r)
-{
-    float c = (r - 2.0f) / 4.0f;
-    return c < 0 ? 0 : (c > 1 ? 1 : c);
-}
+#define VMIN 100   /* 10 s of quiet data before the first result */
 
 static void link_vitals(link_t *L, bool presence, int64_t now)
 {
     L->br_bpm = L->br_conf = L->hr_bpm = L->hr_conf = 0;
-    if (L->vcnt < VN) { L->vstate = VITALS_COLLECTING; return; }
-    if (now - L->last_sample_us > 2000000LL) { L->vstate = VITALS_COLLECTING; return; }
-    if (s_motion_state || (now - s_last_motion_us) < 8000000LL) { L->vstate = VITALS_MOTION; return; }
+    if (now - L->last_sample_us > 2000000LL) { L->vstate = VITALS_COLLECTING; L->vn = 0; return; }
+    if (s_motion_state || (now - s_last_motion_us) < 3000000LL) { L->vstate = VITALS_MOTION; L->vn = 0; return; }
+
+    /* use only what was recorded after the last motion (+3 s to settle) */
+    int64_t quiet = (now - s_last_motion_us - 3000000LL) / 100000LL;
+    int n = L->vcnt;
+    if (quiet < n) n = (int)quiet;
+    if (n > VN) n = VN;
+    L->vn = n;
+    if (n < VMIN) { L->vstate = VITALS_COLLECTING; return; }
     L->vstate = presence ? VITALS_OK : VITALS_ABSENT;
 
-    memset(s_spec, 0, sizeof(s_spec));
-    for (int j = 0; j < VSC; j++) {
-        if (VSC_IDX[j] >= L->nsc) continue;
-        detrend_window(L, j);
-        float p[K_HR_HI + 2];
-        float tot = 0;
-        for (int k = K_LO - 1; k <= K_HR_HI + 1; k++) {
-            float re = 0, im = 0;
-            int idx = 0;
-            for (int i = 0; i < VN; i++) {
-                re += s_x[i] * s_cos[idx];
-                im -= s_x[i] * s_sin[idx];
-                idx += k;
-                if (idx >= VN) idx -= VN;
-            }
-            p[k] = re * re + im * im;
-            if (k >= K_LO && k <= K_HR_HI) tot += p[k];
-        }
-        if (tot <= 0) continue;
-        for (int k = K_LO - 1; k <= K_HR_HI + 1; k++) s_spec[k] += p[k] / tot;
-    }
+    vt_result_t r;
+    vt_estimate((const float (*)[VT_MAXN])L->vbuf, VSC, L->vpos, n, VFS, s_hr_bpm, &r);
+    L->br_bpm = r.br_bpm; L->br_conf = r.br_conf;
+    L->hr_bpm = r.hr_bpm; L->hr_conf = r.hr_conf;
 
-    int kb = K_LO;
-    float mean_b = 0;
-    for (int k = K_LO; k <= K_BR_HI; k++) {
-        mean_b += s_spec[k];
-        if (s_spec[k] > s_spec[kb]) kb = k;
-    }
-    mean_b /= (K_BR_HI - K_LO + 1);
-    if (mean_b > 0) {
-        L->br_conf = conf_from_ratio(s_spec[kb] / mean_b);
-        L->br_bpm = peak_interp(s_spec, kb) * VFS / VN * 60.0f;
-    }
-
-    int kh = -1;
-    float mean_h = 0;
-    int nh = 0;
-    for (int k = K_HR_LO; k <= K_HR_HI; k++) {
-        bool harm = false;
-        for (int m = 2; m <= 4; m++) if (abs(k - m * kb) <= 1) harm = true;
-        if (harm) continue;
-        mean_h += s_spec[k];
-        nh++;
-        if (kh < 0 || s_spec[k] > s_spec[kh]) kh = k;
-    }
-    if (nh > 0 && kh > 0 && mean_h > 0) {
-        mean_h /= nh;
-        L->hr_conf = conf_from_ratio(s_spec[kh] / mean_h) * 0.8f;
-        L->hr_bpm = peak_interp(s_spec, kh) * VFS / VN * 60.0f;
-    }
     /* still mode: a clear breathing rhythm is a sign of a person */
     bool breath = L->br_conf >= 0.6f && L->br_bpm >= 6.0f && L->br_bpm <= 30.0f;
     L->br_hits = breath ? L->br_hits + 1 : 0;
     if (L->br_hits >= 3) s_last_breath_us = now;
     if (L->vstate == VITALS_ABSENT) { L->br_conf *= 0.3f; L->hr_conf *= 0.3f; }
+}
+
+/* the shown value is the median of the last confident results:
+ * single wrong peaks are ignored instead of making the number jump */
+#define BR_HIST 5
+#define HR_HIST 7
+static float s_brh[BR_HIST], s_hrh[HR_HIST];
+static int   s_brn, s_brp, s_hrn, s_hrp;
+
+static void hist_push(float *h, int cap, int *n, int *p, float v)
+{
+    h[*p] = v;
+    *p = (*p + 1) % cap;
+    if (*n < cap) (*n)++;
+}
+
+static float hist_median(const float *h, int n)
+{
+    float t[HR_HIST];
+    for (int i = 0; i < n; i++) {
+        float v = h[i];
+        int j = i;
+        while (j > 0 && t[j - 1] > v) { t[j] = t[j - 1]; j--; }
+        t[j] = v;
+    }
+    return n ? t[n / 2] : 0;
 }
 
 static void update_vitals(const ruview_config_t *cfg, int64_t now)
@@ -478,31 +428,36 @@ static void update_vitals(const ruview_config_t *cfg, int64_t now)
     }
     for (int i = 0; i < NLINKS; i++) link_vitals(&s_link[i], snap.presence, now);
 
-    /* pick the best link */
+    /* pick the link with the clearer breathing */
     int best = 0;
     if (s_link[1].vstate == VITALS_OK && s_link[1].br_conf > s_link[0].br_conf) best = 1;
     link_t *B = &s_link[best];
 
+    if (B->vstate == VITALS_OK) {
+        if (B->br_conf >= 0.15f) hist_push(s_brh, BR_HIST, &s_brn, &s_brp, B->br_bpm);
+        if (B->hr_conf >= 0.15f) hist_push(s_hrh, HR_HIST, &s_hrn, &s_hrp, B->hr_bpm);
+        if (s_brn) s_br_bpm = hist_median(s_brh, s_brn);
+        if (s_hrn) s_hr_bpm = hist_median(s_hrh, s_hrn);
+    } else if (B->vstate == VITALS_ABSENT || B->vstate == VITALS_COLLECTING) {
+        s_brn = s_brp = s_hrn = s_hrp = 0;
+        if (B->vstate == VITALS_ABSENT) s_br_bpm = s_hr_bpm = 0;
+    }
+
     ruview_state_t *st = state_lock();
     st->vitals_state = s_link[0].vstate;
     if (B->vstate == VITALS_OK) st->vitals_state = VITALS_OK;
-    st->vitals_progress = (float)s_link[0].vcnt / VN;
+    float prog = (float)(s_link[0].vn > s_link[1].vn ? s_link[0].vn : s_link[1].vn) / VMIN;
+    st->vitals_progress = prog > 1 ? 1 : prog;
     for (int i = 0; i < NLINKS; i++) st->link_breath_conf[i] = s_link[i].br_conf;
     if (B->vstate == VITALS_OK) {
-        if (B->br_conf > 0.1f) {
-            s_br_bpm = (s_br_bpm > 0 && fabsf(s_br_bpm - B->br_bpm) < 6) ? s_br_bpm * 0.6f + B->br_bpm * 0.4f : B->br_bpm;
-        }
-        if (B->hr_conf > 0.1f) {
-            s_hr_bpm = (s_hr_bpm > 0 && fabsf(s_hr_bpm - B->hr_bpm) < 10) ? s_hr_bpm * 0.7f + B->hr_bpm * 0.3f : B->hr_bpm;
-        }
         st->breath_bpm = s_br_bpm;
         st->heart_bpm = s_hr_bpm;
-        st->breath_conf = B->br_conf;
-        st->heart_conf = B->hr_conf;
+        st->breath_conf = s_brn ? B->br_conf : 0;
+        st->heart_conf = s_hrn ? B->hr_conf : 0;
     } else {
         st->breath_conf = 0;
         st->heart_conf = 0;
-        if (st->vitals_state != VITALS_MOTION) { s_br_bpm = s_hr_bpm = 0; st->breath_bpm = st->heart_bpm = 0; }
+        if (st->vitals_state != VITALS_MOTION) st->breath_bpm = st->heart_bpm = 0;
     }
     state_unlock();
 }
@@ -534,7 +489,7 @@ static void dsp_task(void *arg)
             config_get(&cfg);
             update_motion(&cfg, now);
         }
-        if (now - t_vitals >= 2000000) {
+        if (now - t_vitals >= 1000000) {   /* vitals every second */
             t_vitals = now;
             config_get(&cfg);
             update_vitals(&cfg, now);
@@ -555,11 +510,7 @@ static void dsp_task(void *arg)
 
 void dsp_start(void)
 {
-    for (int i = 0; i < VN; i++) {
-        s_cos[i] = cosf(2.0f * (float)M_PI * i / VN);
-        s_sin[i] = sinf(2.0f * (float)M_PI * i / VN);
-        s_hann[i] = 0.5f - 0.5f * cosf(2.0f * (float)M_PI * i / (VN - 1));
-    }
+    vt_init();
     ruview_config_t cfg;
     config_get(&cfg);
     for (int i = 0; i < NLINKS; i++) {

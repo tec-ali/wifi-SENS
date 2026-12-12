@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 
-#define RUVIEW_FW_VERSION "1.7.0"
+#define RUVIEW_FW_VERSION "1.8.0"
 
 typedef struct {
     char     device_name[32];
