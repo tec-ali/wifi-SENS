@@ -25,7 +25,14 @@
 
 **From 1.6.0 on the sensor updates itself:** it checks GitHub every 6 hours, downloads a new release in the background and the app shows **Install update**. Settings are kept. If the new firmware does not start properly, the sensor automatically goes back to the previous one.
 
+**Release tags must match the firmware version** (e.g. tag `v1.6.1` for firmware 1.6.1).
+
 **Once, when coming from 1.5.0 or older:** flash `ruview-c6-full.bin` at **0x0** (the flash layout changed). This resets the sensor; pair it again via Bluetooth.
+
+### New in 1.6.1
+
+- iOS app builds correctly again (the 1.5.0 and 1.6.0 IPA files were broken)
+- The sensor ignores a release whose firmware is not newer than the installed one
 
 ### New in 1.6.0
 

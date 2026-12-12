@@ -156,6 +156,13 @@ static bool download(const char *tag)
         set_state("failed", "file is not RuView firmware");
         return false;
     }
+    /* the release tag and the firmware inside must agree, otherwise the
+     * sensor would download the same file again and again */
+    if (version_num(desc.version) <= version_num(esp_app_get_description()->version)) {
+        esp_https_ota_abort(ota);
+        set_state("current", "");
+        return false;
+    }
 
     int size = esp_https_ota_get_image_size(ota);
     while ((err = esp_https_ota_perform(ota)) == ESP_ERR_HTTPS_OTA_IN_PROGRESS) {

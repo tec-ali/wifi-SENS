@@ -73,8 +73,6 @@ final class DeviceStore: ObservableObject {
         withAnimation(.snappy) { selectedID = c.id }
     }
 
-    }
-
     func connectAll() {
         for c in clients where c.state == .disconnected { c.connect() }
     }
