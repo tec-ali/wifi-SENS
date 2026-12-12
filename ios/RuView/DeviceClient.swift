@@ -319,12 +319,10 @@ final class DeviceClient: ObservableObject, Identifiable {
                                              "remote_enabled": true]
                 if await patchConfig(fields) {
                     toast = L("Push & remote access restored")
-                    if let l = config?.lang, l != Lang.sensorCode { await syncLanguage() }
                     return
                 }
             }
             learn(from: c)
-            if let l = c.lang, l != Lang.sensorCode { await syncLanguage() }
         } catch { }
     }
 
@@ -358,14 +356,6 @@ final class DeviceClient: ObservableObject, Identifiable {
         }
     }
 
-    /// Tells the sensor which language to use for push messages (firmware 1.4+).
-    func syncLanguage() async {
-        guard isConnected, let body = try? JSONSerialization.data(withJSONObject: ["lang": Lang.sensorCode]) else { return }
-        if let n: DeviceConfig = try? await request("api/config", method: "POST", body: body) {
-            config = n
-        }
-    }
-
     @discardableResult
     func command(_ cmd: String, seconds: Int? = nil) async -> CommandResult? {
         var dict: [String: Any] = ["cmd": cmd]
@@ -373,7 +363,7 @@ final class DeviceClient: ObservableObject, Identifiable {
         guard let body = try? JSONSerialization.data(withJSONObject: dict) else { return nil }
         do {
             let r: CommandResult = try await request("api/command", method: "POST", body: body)
-            toast = r.info
+            toast = L(r.info)
             return r
         } catch {
             toast = L("Command failed – only possible on your home network")

@@ -111,12 +111,12 @@ final class BLEProvisioner: NSObject, ObservableObject {
     }
 
     func scanWiFi() {
-        send(["cmd": "scan", "lang": Lang.sensorCode])
+        send(["cmd": "scan"])
     }
 
     func connectWiFi(ssid: String, password: String) {
         phase = .wifiConnecting(ssid)
-        send(["cmd": "connect", "ssid": ssid, "pass": password, "lang": Lang.sensorCode])
+        send(["cmd": "connect", "ssid": ssid, "pass": password])
     }
 
     private func send(_ dict: [String: String]) {
@@ -134,7 +134,7 @@ final class BLEProvisioner: NSObject, ObservableObject {
             phase = .ready
         case "connecting": phase = .wifiConnecting(s.ssid)
         case "connected": if !s.ip.isEmpty { phase = .success(ip: s.ip) }
-        case "failed": phase = .failed(s.msg.isEmpty ? L("Connection failed") : s.msg)
+        case "failed": phase = .failed(s.msg.isEmpty ? L("Connection failed") : L(s.msg))
         default: if phase == .connecting { phase = .ready }
         }
     }

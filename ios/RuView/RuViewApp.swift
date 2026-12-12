@@ -36,7 +36,6 @@ struct RootView: View {
         content
             .id(language)                       // rebuild all texts when the language changes
             .environment(\.locale, Lang.locale)
-            .onChange(of: language) { _, _ in store.syncLanguage() }
             .fullScreenCover(isPresented: Binding(get: { !onboardingDone }, set: { _ in })) {
                 OnboardingView { onboardingDone = true }
                     .environment(\.locale, Lang.locale)

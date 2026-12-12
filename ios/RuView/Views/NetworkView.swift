@@ -65,7 +65,7 @@ struct NetworkView: View {
                     KeyValueRow(key: "ESP-IDF", value: d.idf)
                     KeyValueRow(key: L("Uptime"), value: formatDuration(d.uptimeS))
                     KeyValueRow(key: L("Free memory"), value: "\(d.heapFree / 1024) KB (min. \(d.heapMin / 1024) KB)")
-                    KeyValueRow(key: L("Last restart"), value: d.resetReason)
+                    KeyValueRow(key: L("Last restart"), value: L(d.resetReason))
                 }
             }
         }

@@ -47,7 +47,6 @@ void config_defaults(ruview_config_t *c)
     c->supply_voltage    = 5.0f;
     c->remote_enabled    = true;
     c->remote_interval_s = 1800;
-    strlcpy(c->lang, "en", sizeof(c->lang));
 }
 
 static void clamp_cfg(ruview_config_t *c)
@@ -57,7 +56,6 @@ static void clamp_cfg(ruview_config_t *c)
     c->wifi_pass[sizeof(c->wifi_pass) - 1] = 0;
     c->ntfy_server[sizeof(c->ntfy_server) - 1] = 0;
     c->ntfy_topic[sizeof(c->ntfy_topic) - 1] = 0;
-    if (strcmp(c->lang, "de") != 0) strlcpy(c->lang, "en", sizeof(c->lang));
     c->range_m           = clampf(c->range_m, 0.5f, 10.0f);
     c->sensitivity       = clampi(c->sensitivity, 1, 100);
     c->sample_rate_hz    = clampi(c->sample_rate_hz / 10 * 10, 10, 100);
@@ -142,7 +140,3 @@ void config_factory_reset(void)
     }
 }
 
-bool config_is_de(void)
-{
-    return s_cfg.lang[0] == 'd' && s_cfg.lang[1] == 'e';
-}

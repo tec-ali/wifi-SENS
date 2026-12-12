@@ -99,14 +99,6 @@ static int chr_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt 
         if (cJSON_IsString(it = cJSON_GetObjectItem(j, "cmd"))) strlcpy(c.cmd, it->valuestring, sizeof(c.cmd));
         if (cJSON_IsString(it = cJSON_GetObjectItem(j, "ssid"))) strlcpy(c.ssid, it->valuestring, sizeof(c.ssid));
         if (cJSON_IsString(it = cJSON_GetObjectItem(j, "pass"))) strlcpy(c.pass, it->valuestring, sizeof(c.pass));
-        if (cJSON_IsString(it = cJSON_GetObjectItem(j, "lang"))) {   /* app language for status texts */
-            ruview_config_t cfg;
-            config_get(&cfg);
-            if (strncmp(cfg.lang, it->valuestring, sizeof(cfg.lang)) != 0) {
-                strlcpy(cfg.lang, it->valuestring, sizeof(cfg.lang));
-                config_set(&cfg);
-            }
-        }
         cJSON_Delete(j);
         xQueueSend(s_cmdq, &c, 0);
         return 0;
@@ -203,9 +195,9 @@ static void ble_stop(void)
 
 static void do_scan(void)
 {
-    set_state(P_SCANNING, TR("Scanning WiFi networks", "Suche WLAN-Netze"));
+    set_state(P_SCANNING, "Scanning WiFi networks");
     wifi_scan_entry_t *list = calloc(20, sizeof(wifi_scan_entry_t));
-    if (!list) { set_state(P_FAILED, TR("Out of memory", "Kein Speicher")); return; }
+    if (!list) { set_state(P_FAILED, "Out of memory"); return; }
     int n = wifi_mgr_scan(list, 20);
     cJSON *arr = cJSON_CreateArray();
     int added = 0;
@@ -233,10 +225,10 @@ static void do_scan(void)
 
 static void do_connect(const pcmd_t *c)
 {
-    if (!c->ssid[0]) { set_state(P_FAILED, TR("SSID missing", "SSID fehlt")); return; }
+    if (!c->ssid[0]) { set_state(P_FAILED, "SSID missing"); return; }
     strlcpy(s_ssid, c->ssid, sizeof(s_ssid));
     char m[64];
-    snprintf(m, sizeof(m), TR("Connecting to %s", "Verbinde mit %s"), c->ssid);
+    snprintf(m, sizeof(m), "Connecting to %s", c->ssid);
     set_state(P_CONNECTING, m);
     wifi_mgr_connect(c->ssid, c->pass);
 
@@ -247,7 +239,7 @@ static void do_connect(const pcmd_t *c)
             wifi_info_t w;
             wifi_mgr_get_info(&w);
             if (w.ip[0] && strcmp(w.ip, "0.0.0.0")) {
-                set_state(P_CONNECTED, "Verbunden");
+                set_state(P_CONNECTED, "Connected");
                 return;
             }
         }
@@ -256,9 +248,9 @@ static void do_connect(const pcmd_t *c)
         bool auth = r == WIFI_REASON_AUTH_FAIL || r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
                     r == WIFI_REASON_HANDSHAKE_TIMEOUT || r == WIFI_REASON_MIC_FAILURE ||
                     r == WIFI_REASON_CONNECTION_FAIL;
-        if (el > 12000000 && auth) { set_state(P_FAILED, TR("Wrong password?", "Falsches Passwort?")); return; }
-        if (el > 12000000 && r == WIFI_REASON_NO_AP_FOUND) { set_state(P_FAILED, TR("Network not found (2.4 GHz only)", "Netz nicht gefunden (nur 2,4 GHz)")); return; }
-        if (el > 30000000) { set_state(P_FAILED, TR("Timed out", "Zeitüberschreitung")); return; }
+        if (el > 12000000 && auth) { set_state(P_FAILED, "Wrong password?"); return; }
+        if (el > 12000000 && r == WIFI_REASON_NO_AP_FOUND) { set_state(P_FAILED, "Network not found (2.4 GHz only)"); return; }
+        if (el > 30000000) { set_state(P_FAILED, "Timed out"); return; }
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 }

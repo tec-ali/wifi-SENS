@@ -73,8 +73,6 @@ final class DeviceStore: ObservableObject {
         withAnimation(.snappy) { selectedID = c.id }
     }
 
-    func syncLanguage() {
-        for c in clients { Task { await c.syncLanguage() } }
     }
 
     func connectAll() {
