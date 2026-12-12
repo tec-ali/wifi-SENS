@@ -29,6 +29,13 @@
 
 **Once, when coming from 1.5.0 or older:** flash `ruview-c6-full.bin` at **0x0** (the flash layout changed). This resets the sensor; pair it again via Bluetooth.
 
+### New in 1.7.0
+
+- New switch **Detect people who are not moving** (*Control → Presence*): the sensor also uses tiny movements and the breathing rhythm, so people who sit, read or sleep stay "present"
+- Adjustable how long presence is kept after the last sign (1–60 min, default 5)
+- Overview shows why someone counts as present ("breathing detected" / "tiny movements")
+- Comes to existing sensors via the firmware update in the app
+
 ### New in 1.6.1
 
 - iOS app builds correctly again (the 1.5.0 and 1.6.0 IPA files were broken)

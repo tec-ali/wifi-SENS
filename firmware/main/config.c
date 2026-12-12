@@ -34,6 +34,8 @@ void config_defaults(ruview_config_t *c)
     c->sample_rate_hz    = 50;
     c->tx_power_dbm      = 18;
     c->motion_hold_s     = 5;
+    c->still_presence    = false;
+    c->still_hold_s      = 300;
     c->vitals_enabled    = true;
     c->baseline          = 0.0f;
     c->led_enabled       = true;
@@ -61,6 +63,7 @@ static void clamp_cfg(ruview_config_t *c)
     c->sample_rate_hz    = clampi(c->sample_rate_hz / 10 * 10, 10, 100);
     c->tx_power_dbm      = clampi(c->tx_power_dbm, 2, 20);
     c->motion_hold_s     = clampi(c->motion_hold_s, 1, 600);
+    c->still_hold_s      = clampi(c->still_hold_s, 60, 3600);
     c->baseline          = clampf(c->baseline, 0.0f, 1.0f);
     c->baseline_partner  = clampf(c->baseline_partner, 0.0f, 1.0f);
     c->led_brightness    = clampi(c->led_brightness, 1, 100);

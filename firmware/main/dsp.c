@@ -64,6 +64,8 @@ typedef struct {
     bool     motion_now;
     int64_t  last_motion_us;
     float    presence_hist;
+    float    still_hist;      /* share of time with tiny (sub-motion) changes */
+    int      br_hits;         /* consecutive confident breathing results */
     int64_t  over_since;      /* since when continuously above threshold */
     float    over_cv;         /* mean value during that time */
     uint32_t rate_cnt;
@@ -84,6 +86,8 @@ static float   s_spec[K_HR_HI + 2];
 
 static bool    s_motion_state;
 static int64_t s_last_motion_us = -100000000LL;
+static int64_t s_last_micro_us = -100000000000LL;   /* still mode: last tiny change */
+static int64_t s_last_breath_us = -100000000000LL;  /* still mode: last clear breathing */
 static int64_t s_rate_t0;
 static float   s_br_bpm, s_hr_bpm;
 
@@ -236,7 +240,7 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
 
     if (L->floor <= 0) L->floor = cv;
     else if (cv < L->floor) L->floor = L->floor * 0.8f + cv * 0.2f;
-    else L->floor *= 1.002f;                          /* ~1 %/s rise */
+    else L->floor *= cfg->still_presence ? 1.0005f : 1.002f;  /* slower in still mode so a sitting person is not learned as "empty" */
 
     float base = li == 0 ? cfg->baseline : cfg->baseline_partner;
     float floor = base > 0 ? base : L->floor;
@@ -274,6 +278,9 @@ static bool update_link_motion(int li, const ruview_config_t *cfg, int64_t now, 
     if (L->motion_now) L->last_motion_us = now;
     float pres_thr = 1.0f + (thr - 1.0f) * 0.3f;
     L->presence_hist = L->presence_hist * 0.98f + (L->index > pres_thr ? 0.02f : 0.0f);
+    /* still mode: much lower bar, longer memory (~40 s) */
+    float still_thr = 1.0f + (thr - 1.0f) * 0.12f;
+    L->still_hist = L->still_hist * 0.995f + (L->index > still_thr ? 0.005f : 0.0f);
     return true;
 }
 
@@ -314,7 +321,23 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
     if (any_now) s_last_motion_us = now;
     bool was = s_motion_state;
     s_motion_state = (now - s_last_motion_us) < (int64_t)cfg->motion_hold_s * 1000000LL;
+    const char *src = s_motion_state ? "motion" : (presence ? "micro" : "");
     presence = presence || s_motion_state;
+
+    /* Still mode: a person who sits, reads or sleeps hardly moves. Keep
+     * "present" while there are tiny changes or a breathing rhythm, and for
+     * still_hold_s after the last such sign. */
+    if (cfg->still_presence && !s_calib_active) {
+        for (int i = 0; i < NLINKS; i++) {
+            if (have[i] && s_link[i].still_hist > 0.3f) s_last_micro_us = now;
+        }
+        int64_t hold = (int64_t)cfg->still_hold_s * 1000000LL;
+        if (!presence) {
+            if (now - s_last_breath_us < hold) { presence = true; src = "breath"; }
+            else if (now - s_last_micro_us < hold) { presence = true; src = "micro"; }
+            else if (s_last_motion_us > 0 && now - s_last_motion_us < hold) { presence = true; src = "motion"; }
+        }
+    }
 
     link_t *L0 = &s_link[0];
     ruview_state_t *st = state_lock();
@@ -322,6 +345,7 @@ static void update_motion(const ruview_config_t *cfg, int64_t now)
     st->motion_level = level;
     st->motion = s_motion_state;
     st->presence = presence;
+    strlcpy(st->presence_src, presence ? src : "", sizeof(st->presence_src));
     st->noise_floor = cfg->baseline > 0 ? cfg->baseline : L0->floor;
     st->last_motion_us = s_last_motion_us;
     for (int i = 0; i < NLINKS; i++) {
@@ -433,6 +457,10 @@ static void link_vitals(link_t *L, bool presence, int64_t now)
         L->hr_conf = conf_from_ratio(s_spec[kh] / mean_h) * 0.8f;
         L->hr_bpm = peak_interp(s_spec, kh) * VFS / VN * 60.0f;
     }
+    /* still mode: a clear breathing rhythm is a sign of a person */
+    bool breath = L->br_conf >= 0.6f && L->br_bpm >= 6.0f && L->br_bpm <= 30.0f;
+    L->br_hits = breath ? L->br_hits + 1 : 0;
+    if (L->br_hits >= 3) s_last_breath_us = now;
     if (L->vstate == VITALS_ABSENT) { L->br_conf *= 0.3f; L->hr_conf *= 0.3f; }
 }
 

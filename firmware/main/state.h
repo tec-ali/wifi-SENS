@@ -18,6 +18,7 @@ typedef struct {
     float    motion_level;     /* 0..100, 50 = trigger threshold       */
     bool     motion;
     bool     presence;
+    char     presence_src[8];  /* why present: motion, micro, breath, "" */
     uint32_t motion_events;
     int64_t  last_motion_us;
     float    noise_floor;

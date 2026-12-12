@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 
-#define RUVIEW_FW_VERSION "1.6.1"
+#define RUVIEW_FW_VERSION "1.7.0"
 
 typedef struct {
     char     device_name[32];
@@ -45,6 +45,10 @@ typedef struct {
 
     /* unused since v1.5.0 (was: text language); kept so stored settings stay compatible */
     char     lang[4];
+
+    /* detect people who sit or lie still (since v1.7, append only!) */
+    bool     still_presence;   /* use micro-motion + breathing for presence */
+    uint16_t still_hold_s;     /* presence stays this long after the last sign */
 } ruview_config_t;
 
 void      config_init(void);

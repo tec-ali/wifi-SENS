@@ -9,6 +9,8 @@ struct ControlView: View {
 
     var body: some View {
         List {
+            StillPresenceSection(client: client)
+
             Section {
                 Toggle(isOn: Binding(
                     get: { client.config?.ledEnabled ?? true },

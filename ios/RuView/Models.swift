@@ -19,6 +19,7 @@ struct LiveData: Decodable, Equatable {
     var thr: Double?
     var floor: Double?
     var autoRecal: Int?
+    var presenceSrc: String?   // firmware 1.7+: motion, micro, breath
 
     /// Measurement link (0 = router, 1 = partner sensor)
     struct LinkInfo: Decodable, Equatable {
@@ -168,6 +169,8 @@ struct DeviceConfig: Codable, Equatable {
     var remoteIntervalS: Int?
     var partnerMac: String?
     var thresholdIndex: Double?
+    var stillPresence: Bool?   // firmware 1.7+
+    var stillHoldS: Int?
 }
 
 struct WiFiNetwork: Decodable, Identifiable, Hashable {
