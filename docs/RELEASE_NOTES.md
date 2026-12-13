@@ -29,6 +29,11 @@
 
 **Once, when coming from 1.5.0 or older:** flash `ruview-c6-full.bin` at **0x0** (the flash layout changed). This resets the sensor; pair it again via Bluetooth.
 
+### New in 1.9.0
+
+- **Range control like the iPhone flashlight** (*Control → Range & sensitivity*): swipe up/down to change the radius (0.5–10 m), left/right for the sensitivity, with haptic steps and live preview of what the sensor sees
+- More precise heart rate: it is taken from the subcarriers that also show breathing clearly (where the chest is). In simulations with strong noise this doubles the share of correct values (within 5 /min)
+
 ### New in 1.8.0
 
 - Breathing and heart rate rewritten:
