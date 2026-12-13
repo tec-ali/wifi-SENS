@@ -9,6 +9,10 @@ struct ControlView: View {
 
     var body: some View {
         List {
+            Section { RangeControlRow(client: client) } footer: {
+                Text(L("Swipe up/down to change the radius, left/right for the sensitivity – like the flashlight on the iPhone."))
+            }
+
             StillPresenceSection(client: client)
 
             Section {

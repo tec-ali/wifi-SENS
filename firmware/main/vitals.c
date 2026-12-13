@@ -10,7 +10,8 @@
  *    by the noisy ones.
  *  - Integer DFT (the ESP32-C6 has no floating point unit), cheap enough to
  *    run every second on all 16 subcarriers.
- *  - Breathing harmonics are removed from the heart band.
+ *  - Breathing harmonics are removed from the heart band; the heart rate is
+ *    taken from the subcarriers that also show breathing clearly (chest).
  */
 #include "vitals.h"
 #include <math.h>
@@ -126,20 +127,24 @@ void vt_estimate(const float (*ring)[VT_MAXN], int nsc, int pos, int n, float fs
             if (fabsf(s_tmp[i]) > amax) amax = fabsf(s_tmp[i]);
         }
         if (amax <= 0) continue;
-        float sc = 1023.0f / amax;
+        /* keep the integer DFT inside 32 bit for long windows */
+        float sc = (n <= 256 ? 1023.0f : 511.0f) / amax;
         for (int i = 0; i < n; i++) s_q[i] = (int16_t)lrintf(s_tmp[i] * sc);
 
         float tb = 0, th = 0;
         for (int k = 0; k < NBR; k++) { s_pb[k] = bin_power(n, BR_K0 + k); tb += s_pb[k]; }
         for (int k = 0; k < NHR; k++) { s_ph[k] = bin_power(n, HR_K0 + k * HR_STEP); th += s_ph[k]; }
 
+        float wb = tb > 0 ? clarity_weight(s_pb, NBR) : 0;
         if (tb > 0) {
-            float w = clarity_weight(s_pb, NBR);
+            float w = wb;
             for (int k = 0; k < NBR; k++) s_br[k] += w * s_pb[k] / tb;
             wsum_b += w;
         }
         if (th > 0) {
-            float w = clarity_weight(s_ph, NHR);
+            /* the heartbeat is strongest where the chest is: weight each
+             * subcarrier by how clearly it shows breathing AND a heart peak */
+            float w = wb * clarity_weight(s_ph, NHR);
             for (int k = 0; k < NHR; k++) s_hr[k] += w * s_ph[k] / th;
             wsum_h += w;
         }

@@ -1,7 +1,9 @@
 #pragma once
 #include <stdbool.h>
 
+#ifndef VT_MAXN
 #define VT_MAXN 256    /* longest analysis window in samples (25.6 s at 10 Hz) */
+#endif
 
 typedef struct {
     float br_bpm, br_conf;   /* breaths per minute, confidence 0..1 */
